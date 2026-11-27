@@ -105,7 +105,7 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | SD-04 | Demo users with dozens of unread chats, muted chats, blocks, several devices; logins in README | B3, B11 | `pnpm verify:seed`, `ST:smoke` (demo login) |
 | PS-01 | Push stub is a separate compose service; verifies signatures | B7 | `W:push-stub` (bad, missing, stale signature) |
 | PS-02 | Stub page per device: arrival time, text, chat number | B7 | `W:push-stub`, `E:muted-mention` (reads the page) |
-| PS-03 | Stub issues device tokens for the web client | B7, B8 | `AA:push-token` (forged token rejected), `E:muted-mention` |
+| PS-03 | Stub issues device tokens for the web client | B7, B8 | `AA:devices` (forged token rejected), `E:muted-mention` |
 | PS-04 | Chaos switch in `.env`: every 5th push gets 500 or timeout; some tokens suddenly invalid; sometimes 10 s delay | B7 | `W:push-stub`, `ST:push-chaos` |
 | LD-01 | `pnpm load`: N virtual users × M devices writing, reading, going offline and returning | B9 | `SC:load` |
 | LD-02 | Ends by checking every device's state equals the server | B9 | `SC:load` exit code; `W:load-compare` proves the comparator fails on a seeded mismatch |
@@ -298,6 +298,9 @@ Language (A-01): only `ASSIGNMENT.md` is Russian; plan, README, docs, code, comm
 | A-52 | `.env` holds host-view addresses (`localhost`) so tests and scripts work on the host; docker compose overrides the service addresses |
 | A-53 | MinIO runs from the community image `pgsty/minio` (pinned tag, amd64 and arm64): official MinIO images are no longer published |
 | A-54 | Search runs in two stages: a newest-first walk of the last 2 000 messages of each of the caller's chats; only if the page is not full, the GIN index for older matches. A single plan took 2.4 s for a rare prefix |
+| A-55 | A pending registration is stored per emailed link (own username and password), so a later registration of the same email cannot change what an earlier link creates. The account is created on confirmation |
+| A-56 | Test files are named `<topic>.adv.spec.ts` (adversarial) and `<topic>.spec.ts` |
+| A-57 | The compose network has a pinned subnet (`10.231.57.0/24`). A Docker-chosen `192.168.x` range once took over a home router's address and cut the host off from the internet |
 
 ## 4. Architecture
 
@@ -540,7 +543,7 @@ Assets: messages, files, membership, sessions, push tokens, unread state. Attack
 | T03 | Sessions | Reuse a rotated refresh token | D | family revocation | `AA:auth-tokens` |
 | T04 | Sessions | Ended device keeps socket, token, pushes, file links; also after flush | D | revoke, cross-copy disconnect, token delete, Postgres checks | `AA:devices` |
 | T05 | Sessions | End or list another user's device | N | ownership in query | `AA:idor` |
-| T06 | Sessions | CSRF on refresh/logout; cross-origin socket | O | SameSite=Strict, Origin check | `AA:csrf-origin` |
+| T06 | Sessions | CSRF on refresh/logout; cross-origin socket | O | SameSite=Strict, Origin check | `AA:auth-tokens` |
 | T07 | Auth | Reuse or guess email confirm/reset token | O | hashed, single use, TTL | `AA:auth-tokens` |
 | T08 | IDOR seq | Message, page, reactions, readers, pins by guessed chat/seq/id | N R | membership + history filter in query, 404 | `AA:idor` |
 | T09 | IDOR search | Search with foreign `chatId`; hits before join or after removal | N R | membership joined in the search query | `AA:idor`, `AA:history-visibility` |
@@ -566,10 +569,10 @@ Assets: messages, files, membership, sessions, push tokens, unread state. Attack
 | T29 | Limits | Login brute force, mass registration, invite spam | F | required limits + `Retry-After` | `AA:auth-limit` |
 | T30 | Per-IP | Flood from one IP on login/register/reset/upload/search: others unaffected | F | per-IP keys | `AA:ip-limit`, `ST:ip-limit` |
 | T31 | Per-IP | Spoofed `X-Forwarded-For` to bypass or frame a victim; direct-to-api request | F | trust only nginx, nginx overwrites header | `ST:xff` |
-| T32 | Per-IP | Distributed failed logins to lock victim out | F | known-IP exemption | `AA:account-lockout` |
+| T32 | Per-IP | Distributed failed logins to lock victim out | F | known-IP exemption | `AA:auth-limit` |
 | T33 | Per-IP | Socket handshake flood drops others | F | per-IP handshake limit, live sockets untouched | `ST:handshake-flood` |
 | T34 | Flood | Typing, delivery-ack, subscribe event floods; oversized socket frames | F G | per-socket throttles, `maxHttpBufferSize` | `AA:socket-abuse` |
-| T35 | Push | Forged token; register another device's token; bad stub signature | O G | signed tokens, one owner, HMAC + timestamp | `AA:push-token`, `W:push-stub` |
+| T35 | Push | Forged token; register another device's token; bad stub signature | O G | signed tokens, one owner, HMAC + timestamp | `AA:devices`, `W:push-stub` |
 | T36 | Unread | Move marker backwards or beyond `last_seq`; mark others' | G | `GREATEST`/`LEAST`, own row only | `AA:unread-race` |
 | T37 | Privacy | Hidden last seen leaks via profile, events, lists | N G | one serializer | `AA:last-seen` |
 | T38 | Input | Empty/huge/zero-width text, bad ids, fractional or huge numbers, `__proto__`, malformed JSON, wrong content type, SQL/tsquery syntax, NUL bytes, invalid UTF-8 | any | zod, parameterised SQL, global filter | `AA:input` |
@@ -632,7 +635,7 @@ README sections (DL-18..26) plus demo logins are written in B11 and checked by `
 - [x] B1 scaffold, env, CI
 - [x] B2 schema and shared domain
 - [x] B3 seed (full seed: 177 s, 4.9 GB, 41/41 checks)
-- [ ] B4 api core
+- [x] B4 api core
 - [ ] B5 chats, messages, sync, search, files
 - [ ] B6 realtime and two copies
 - [ ] B7 worker, push stub, mail

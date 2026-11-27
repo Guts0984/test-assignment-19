@@ -20,6 +20,7 @@ model User {
   hideLastSeen Boolean @default(false) @map("hide_last_seen")
   lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
   createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  rev BigInt @default(1)
   @@unique([email], map: "users_email_key")
   @@unique([username], map: "users_username_key")
   @@map("users")
@@ -334,4 +335,16 @@ model TestClock {
   frozenAt DateTime? @map("frozen_at") @db.Timestamptz(6)
   offsetMs BigInt @default(0) @map("offset_ms")
   @@map("test_clock")
+}
+
+model PendingRegistration {
+  id           BigInt   @id @default(autoincrement())
+  tokenHash    Bytes    @map("token_hash")
+  email        String
+  username     String
+  passwordHash String   @map("password_hash")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@unique([tokenHash], map: "pending_registrations_token_key")
+  @@map("pending_registrations")
 }

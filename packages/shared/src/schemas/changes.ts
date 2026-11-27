@@ -38,6 +38,11 @@ export const changeSchema = z.discriminatedUnion('type', [
     secondSeq: seq,
   }),
   z.object({
+    type: z.literal('settings'),
+    hideLastSeen: z.boolean(),
+    rev: z.number().int().positive(),
+  }),
+  z.object({
     type: z.literal('block'),
     userId: id,
     blocked: z.boolean(),

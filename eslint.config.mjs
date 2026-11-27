@@ -28,7 +28,16 @@ const noClasses = {
 const fsdLayers = ['app', 'pages', 'widgets', 'features', 'entities', 'shared'];
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/coverage/**'] },
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/.next/**',
+      '**/coverage/**',
+      // Generated from the OpenAPI document; checked by `pnpm client:check`.
+      'apps/web/src/shared/api/generated/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {
@@ -44,6 +53,8 @@ export default tseslint.config(
         { 'ts-ignore': true, 'ts-expect-error': 'allow-with-description' },
       ],
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      // Misfires on plain option objects typed by express and Nest classes.
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       // NestJS modules are decorated classes with no members.
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
       'no-restricted-syntax': ['error', noDefaultExport, noProcessEnv],

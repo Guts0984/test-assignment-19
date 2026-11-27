@@ -22,6 +22,7 @@ export interface DeviceState {
   readonly cursor: number;
   readonly chats: Readonly<Record<number, ChatSlot>>;
   readonly blocks: Readonly<Record<number, { blocked: boolean; rev: number }>>;
+  readonly settings: { readonly hideLastSeen: boolean; readonly rev: number } | null;
 }
 
 export const emptySlot: ChatSlot = Object.freeze({
@@ -43,4 +44,5 @@ export const emptyState = (userId: number): DeviceState => ({
   cursor: 0,
   chats: {},
   blocks: {},
+  settings: null,
 });

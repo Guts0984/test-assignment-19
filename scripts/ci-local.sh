@@ -12,6 +12,7 @@ pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm lint
 pnpm verify:env
+pnpm client:check
 pnpm test
 SEED_PROFILE=small docker compose -p messenger-ci -f docker-compose.yml config -q
 echo "ci:local passed for $(git rev-parse --short HEAD)"

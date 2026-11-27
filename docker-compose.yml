@@ -77,6 +77,14 @@ services:
       minio:
         condition: service_healthy
 
+networks:
+  default:
+    ipam:
+      config:
+        # Pinned: an automatically chosen 192.168.x range can take over the address of
+        # a home router and cut the host off from the internet.
+        - subnet: 10.231.57.0/24
+
 volumes:
   postgres-data:
   minio-data:

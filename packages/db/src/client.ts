@@ -13,3 +13,4 @@ export const createDb = ({ url, poolSize }: DbOptions): Db => {
   withPool.searchParams.set('pool_timeout', '20');
   return new PrismaClient({ datasourceUrl: withPool.toString() });
 };
+export { Prisma } from '@prisma/client';

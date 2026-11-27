@@ -103,6 +103,20 @@ describe('merge', () => {
     expect(quotesOfDeleted).toBeGreaterThan(50);
   });
 
+  it('keeps the newest settings and blocks whatever the order', () => {
+    const changes: Change[] = [
+      { type: 'settings', hideLastSeen: true, rev: 2 },
+      { type: 'settings', hideLastSeen: false, rev: 3 },
+      { type: 'block', userId: 5, blocked: true, rev: 1 },
+      { type: 'block', userId: 5, blocked: false, rev: 2 },
+    ];
+    for (const order of [changes, [...changes].reverse(), [...changes, ...changes]]) {
+      const state = applyChanges(emptyState(ME), order);
+      expect(state.settings).toEqual({ hideLastSeen: false, rev: 3 });
+      expect(state.blocks[5]).toEqual({ blocked: false, rev: 2 });
+    }
+  });
+
   it('does not mutate its input', () => {
     const { changes } = runServer([{ kind: 'send', chat: 0, sender: 2, pick: 0 }]);
     const before = inOrder(changes.slice(0, -2));

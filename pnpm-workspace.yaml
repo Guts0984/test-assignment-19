@@ -9,3 +9,6 @@ onlyBuiltDependencies:
   - prisma
   - '@prisma/client'
   - '@prisma/engines'
+  - '@swc/core'
+ignoredBuiltDependencies:
+  - '@scarf/scarf'

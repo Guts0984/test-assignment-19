@@ -9,7 +9,9 @@ type Draft = { -readonly [K in keyof ChatSlot]: ChatSlot[K] } & {
 
 const draftOf = (slot: ChatSlot): Draft => ({ ...slot, messages: { ...slot.messages } });
 
-const applyToSlot = (slot: Draft, change: Exclude<Change, { type: 'block' }>): void => {
+type ChatChange = Exclude<Change, { type: 'block' | 'settings' }>;
+
+const applyToSlot = (slot: Draft, change: ChatChange): void => {
   switch (change.type) {
     case 'chat':
       slot.chat = newer(slot.chat, change.chat);
@@ -51,7 +53,7 @@ const applyToSlot = (slot: Draft, change: Exclude<Change, { type: 'block' }>): v
   }
 };
 
-const chatIdOf = (change: Exclude<Change, { type: 'block' }>): number => {
+const chatIdOf = (change: ChatChange): number => {
   switch (change.type) {
     case 'chat':
       return change.chat.id;
@@ -71,7 +73,12 @@ const chatIdOf = (change: Exclude<Change, { type: 'block' }>): number => {
 export const applyChanges = (state: DeviceState, changes: readonly Change[]): DeviceState => {
   const drafts = new Map<number, Draft>();
   let blocks = state.blocks;
+  let settings = state.settings;
   for (const change of changes) {
+    if (change.type === 'settings') {
+      settings = newer(settings, { hideLastSeen: change.hideLastSeen, rev: change.rev });
+      continue;
+    }
     if (change.type === 'block') {
       const next = newer(blocks[change.userId] ?? null, {
         blocked: change.blocked,
@@ -86,7 +93,7 @@ export const applyChanges = (state: DeviceState, changes: readonly Change[]): De
     drafts.set(chatId, draft);
   }
   const chats = { ...state.chats, ...Object.fromEntries(drafts) };
-  return { ...state, blocks, chats };
+  return { ...state, blocks, settings, chats };
 };
 
 export type SyncOutcome =

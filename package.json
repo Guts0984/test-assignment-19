@@ -14,7 +14,9 @@
     "verify:env": "pnpm build && pnpm --filter @messenger/verify verify:env",
     "ci:local": "bash scripts/ci-local.sh",
     "build:libs": "pnpm --filter './packages/*' build",
-    "verify:seed": "node --env-file=.env scripts/seed/dist/verify/main.js"
+    "verify:seed": "node --env-file=.env scripts/seed/dist/verify/main.js",
+    "client:generate": "pnpm build:libs && pnpm --filter @messenger/api build && pnpm --filter @messenger/api openapi:emit && pnpm --filter @messenger/web client:generate && prettier --log-level warn --write apps/web/src/shared/api",
+    "client:check": "pnpm client:generate && bash scripts/client-diff.sh"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
