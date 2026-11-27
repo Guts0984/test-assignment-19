@@ -1,6 +1,7 @@
 import { parseEnv } from '@messenger/shared/env/parse-env';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { envSchema as dbSchema } from '../../../../packages/db/src/config/env.schema';
 import { envSchema as apiSchema } from '../../../../apps/api/src/config/env.schema';
 import { publicEnvSchema } from '../../../../apps/web/src/config/env.public.schema';
 import { envSchema as webSchema } from '../../../../apps/web/src/config/env.schema';
@@ -11,6 +12,7 @@ import { parseDotenv, parsePlanVariables, readRepoFile } from './env-files';
 
 // Every schema is an object schema, possibly refined; both kinds expose `shape`.
 const apps: readonly (readonly [string, z.ZodObject])[] = [
+  ['db', dbSchema],
   ['api', apiSchema],
   ['worker', workerSchema],
   ['web', webSchema],

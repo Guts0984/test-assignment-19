@@ -11,6 +11,7 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | Prefix | Folder | What runs there |
 | --- | --- | --- |
 | `S:` | `packages/shared/src/` | unit and property tests |
+| `DB:` | `packages/db/test/` | constraints, sequencer and unread function on real Postgres |
 | `AI:` | `apps/api/test/integration/` | real Nest app, Postgres, Redis, MinIO |
 | `AA:` | `apps/api/test/adversarial/` | two real `api` processes, real worker, push stub, mail box |
 | `W:` | `apps/worker/test/` | worker integration |
@@ -29,7 +30,7 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | G-04 | Devices without an open connection get pushes | B7 | `AA:push-rules` |
 | G-05 | Ambiguities decided and recorded in README | B11 | `SC:check-readme` (every `A-*` id appears in README decisions) |
 | G-06 | Commit history by stages of work; CI on every commit | B1–B11 | `.github/workflows/ci.yml` from commit 1; green GitHub Actions run per commit, `SC:ci-local` before each push |
-| K-01 | PostgreSQL 16 + Prisma; raw SQL for locks, constraints, search, reports | B2 | `AI:db-constraints` |
+| K-01 | PostgreSQL 16 + Prisma; raw SQL for locks, constraints, search, reports | B2 | `DB:constraints`, `DB:sequencer`, `DB:unread-count` |
 | K-02 | Postgres is the source of truth | B2, B5, B7 | `ST:flushall`, `AA:devices` (session checks after flush) |
 | K-03 | Redis 7: Socket.IO adapter between `api` copies | B6 | `AA:realtime` (cross-copy delivery < 1 s) |
 | K-04 | Redis 7: online presence and typing | B6 | `AA:presence-typing` |
@@ -214,6 +215,7 @@ No contradiction was found between `ASSIGNMENT.md` and `CLAUDE.md` or the task p
 | D-08 | CLAUDE.md folder list | Adds `tests/stack`, `tests/e2e`, `scripts/{acceptance,verify,seed}` | Cross-stack tests belong to no single app |
 | D-09 | Exactly-once for every job | Email is at-least-once: a worker killed between the SMTP accept and the commit can resend (same deterministic `Message-ID`). All other effects are exactly-once | SMTP has no idempotency key |
 | D-10 | BullMQ native retries and delays | Attempts, backoff and `run_at` live in Postgres; BullMQ only dispatches due jobs (`jobId` = outbox id) | Survives Redis loss and obeys the substituted clock |
+| D-11 | Assignment lists `apps/*` and `packages/shared` | Adds `packages/db`: the Prisma schema, SQL migrations, client and test databases | `api`, `worker` and the seed need the same schema |
 
 ## 3. Assumptions
 
@@ -306,7 +308,6 @@ Exactly the assignment's stack. TypeScript strict everywhere; classes only for N
 ```
 .github/workflows/        CI: static, client check, tests, build, compose + e2e
 apps/api/
-  prisma/                 schema, SQL migrations (constraints, indexes, extensions)
   src/config/             env.ts, the only reader of process.env
   src/common/             guards, error filter, pipes, interceptors, clock provider
   src/infra/              prisma, redis, socket adapter, bullmq, storage, limiter
@@ -352,6 +353,9 @@ apps/web/
   src/entities/           user, chat, message, device
   src/shared/             ui kit, generated client, idb, socket client, lib, config
   src/config/             env.ts (server and NEXT_PUBLIC separately)
+packages/db/
+  prisma/                 schema, SQL migrations (constraints, indexes, functions)
+  src/                    client factory, app clock, test databases
 packages/shared/src/
   schemas/                zod: API, errors, socket events, job payloads
   rules/                  constants, permissions
@@ -624,7 +628,7 @@ README sections (DL-18..26) plus demo logins are written in B11 and checked by `
 
 - [x] Phase 0: plan approved
 - [x] B1 scaffold, env, CI
-- [ ] B2 schema and shared domain
+- [x] B2 schema and shared domain
 - [ ] B3 seed
 - [ ] B4 api core
 - [ ] B5 chats, messages, sync, search, files

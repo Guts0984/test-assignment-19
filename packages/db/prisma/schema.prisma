@@ -1,0 +1,337 @@
+// Mirrors migrations/0001_init. Constraints, partial indexes and functions live in SQL.
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id BigInt @id @default(autoincrement())
+  email String
+  username String
+  passwordHash String @map("password_hash")
+  isModerator Boolean @default(false) @map("is_moderator")
+  bannedAt DateTime? @map("banned_at") @db.Timestamptz(6)
+  emailConfirmedAt DateTime? @map("email_confirmed_at") @db.Timestamptz(6)
+  hideLastSeen Boolean @default(false) @map("hide_last_seen")
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  @@unique([email], map: "users_email_key")
+  @@unique([username], map: "users_username_key")
+  @@map("users")
+}
+
+model Session {
+  id BigInt @id @default(autoincrement())
+  userId BigInt @map("user_id")
+  userAgent String @map("user_agent")
+  ip String
+  pushToken String? @map("push_token")
+  issuedPos BigInt @default(0) @map("issued_pos")
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  lastActiveAt DateTime @map("last_active_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  @@map("sessions")
+}
+
+model RefreshToken {
+  id BigInt @id @default(autoincrement())
+  sessionId BigInt @map("session_id")
+  tokenHash Bytes @map("token_hash")
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  replacedBy BigInt? @map("replaced_by")
+  @@unique([tokenHash], map: "refresh_tokens_hash_key")
+  @@map("refresh_tokens")
+}
+
+model EmailToken {
+  id BigInt @id @default(autoincrement())
+  userId BigInt @map("user_id")
+  kind String
+  tokenHash Bytes @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  @@unique([tokenHash], map: "email_tokens_hash_key")
+  @@map("email_tokens")
+}
+
+model Block {
+  blockerId BigInt @map("blocker_id")
+  blockedId BigInt @map("blocked_id")
+  active Boolean @default(true)
+  rev BigInt @default(1)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([blockerId, blockedId])
+  @@map("blocks")
+}
+
+model Chat {
+  id BigInt @id @default(autoincrement())
+  type String
+  title String?
+  photoFileId BigInt? @map("photo_file_id")
+  historyVisible Boolean @default(false) @map("history_visible")
+  slowModeSeconds Int @default(0) @map("slow_mode_seconds")
+  lastSeq BigInt @default(0) @map("last_seq")
+  lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(6)
+  memberCount Int @default(0) @map("member_count")
+  membershipEpoch BigInt @default(0) @map("membership_epoch")
+  rev BigInt @default(1)
+  dmUserLow BigInt? @map("dm_user_low")
+  dmUserHigh BigInt? @map("dm_user_high")
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  @@unique([dmUserLow, dmUserHigh], map: "chats_direct_pair_key")
+  @@map("chats")
+}
+
+model Membership {
+  chatId BigInt @map("chat_id")
+  userId BigInt @map("user_id")
+  role String
+  joinedSeq BigInt @map("joined_seq")
+  historyFromSeq BigInt @map("history_from_seq")
+  readUpTo BigInt @default(0) @map("read_up_to")
+  mutedForever Boolean @default(false) @map("muted_forever")
+  mutedUntil DateTime? @map("muted_until") @db.Timestamptz(6)
+  lastSentAt DateTime? @map("last_sent_at") @db.Timestamptz(6)
+  rev BigInt @default(1)
+  joinedAt DateTime @map("joined_at") @db.Timestamptz(6)
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedSeq BigInt? @map("removed_seq")
+  removedReason String? @map("removed_reason")
+
+  @@id([chatId, userId])
+  @@map("memberships")
+}
+
+model MembershipPeriod {
+  id BigInt @id @default(autoincrement())
+  chatId BigInt @map("chat_id")
+  userId BigInt @map("user_id")
+  joinedSeq BigInt @map("joined_seq")
+  historyFromSeq BigInt @map("history_from_seq")
+  joinedAt DateTime @map("joined_at") @db.Timestamptz(6)
+  removedSeq BigInt? @map("removed_seq")
+  removedAt DateTime? @map("removed_at") @db.Timestamptz(6)
+  @@map("membership_periods")
+}
+
+model Invite {
+  id BigInt @id @default(autoincrement())
+  chatId BigInt @map("chat_id")
+  creatorId BigInt @map("creator_id")
+  tokenHash Bytes @map("token_hash")
+  maxUses Int @map("max_uses")
+  uses Int @default(0)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  @@unique([tokenHash], map: "invites_token_key")
+  @@map("invites")
+}
+
+model InviteUse {
+  inviteId BigInt @map("invite_id")
+  userId BigInt @map("user_id")
+  joinedAt DateTime @map("joined_at") @db.Timestamptz(6)
+  periodId BigInt @map("period_id")
+
+  @@id([inviteId, userId, periodId])
+  @@map("invite_uses")
+}
+
+model Message {
+  id BigInt @id @default(autoincrement())
+  chatId BigInt @map("chat_id")
+  seq BigInt
+  senderId BigInt @map("sender_id")
+  clientMsgId String @map("client_msg_id") @db.Uuid
+  requestHash Bytes? @map("request_hash")
+  text String?
+  state String @default("active")
+  version Int @default(1)
+  rev BigInt @default(1)
+  replyToSeq BigInt? @map("reply_to_seq")
+  forwardedFromUserId BigInt? @map("forwarded_from_user_id")
+  reactionCounts Json @default("{}") @map("reaction_counts")
+  linkPreview Json? @map("link_preview")
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  editedAt DateTime? @map("edited_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  tsv Unsupported("tsvector")?
+  @@unique([chatId, seq], map: "messages_chat_seq_key")
+  @@unique([senderId, clientMsgId], map: "messages_sender_client_id_key")
+  @@map("messages")
+}
+
+model StoredFile {
+  id BigInt @id @default(autoincrement())
+  ownerId BigInt @map("owner_id")
+  storageKey String @map("storage_key")
+  thumbnailKey String? @map("thumbnail_key")
+  name String
+  mime String
+  size BigInt
+  kind String
+  width Int?
+  height Int?
+  purpose String
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  @@map("files")
+}
+
+model Attachment {
+  messageId BigInt @map("message_id")
+  fileId BigInt @map("file_id")
+  position Int
+
+  @@id([messageId, fileId])
+  @@unique([fileId], map: "attachments_file_key")
+  @@map("attachments")
+}
+
+model Reaction {
+  messageId BigInt @map("message_id")
+  userId BigInt @map("user_id")
+  emoji String
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@id([messageId, userId])
+  @@map("reactions")
+}
+
+model Mention {
+  messageId BigInt @map("message_id")
+  userId BigInt @map("user_id")
+
+  @@id([messageId, userId])
+  @@map("mentions")
+}
+
+model HiddenMessage {
+  userId BigInt @map("user_id")
+  chatId BigInt @map("chat_id")
+  seq BigInt
+
+  @@id([userId, chatId, seq])
+  @@map("hidden_messages")
+}
+
+model Pin {
+  chatId BigInt @map("chat_id")
+  seq BigInt
+  pinnedBy BigInt @map("pinned_by")
+  pinnedAt DateTime @map("pinned_at") @db.Timestamptz(6)
+
+  @@id([chatId, seq])
+  @@map("pins")
+}
+
+model ChatDelivery {
+  chatId BigInt @id @map("chat_id")
+  topSeq BigInt @map("top_seq")
+  topUser BigInt @map("top_user")
+  secondSeq BigInt @default(0) @map("second_seq")
+  @@map("chat_delivery")
+}
+
+model ChangeEvent {
+  id BigInt @id @default(autoincrement())
+  pos BigInt?
+  chatId BigInt? @map("chat_id")
+  userId BigInt? @map("user_id")
+  kind String
+  ref BigInt?
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  @@unique([pos], map: "change_events_pos_key")
+  @@map("change_events")
+}
+
+model FeedHead {
+  id Int @id @db.SmallInt
+  pos BigInt
+  @@map("feed_head")
+}
+
+model OutboxJob {
+  id BigInt @id @default(autoincrement())
+  type String
+  payload Json
+  status String @default("pending")
+  runAt DateTime @map("run_at") @db.Timestamptz(6)
+  attempts Int @default(0)
+  generation Int @default(0)
+  claimedBy String? @map("claimed_by")
+  leaseUntil DateTime? @map("lease_until") @db.Timestamptz(6)
+  lastError String? @map("last_error")
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  @@map("outbox")
+}
+
+model PushBatch {
+  id BigInt @id @default(autoincrement())
+  sessionId BigInt @map("session_id")
+  chatId BigInt @map("chat_id")
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  deliverAfter DateTime @map("deliver_after") @db.Timestamptz(6)
+  status String @default("open")
+  sentAt DateTime? @map("sent_at") @db.Timestamptz(6)
+  @@unique([sessionId, chatId, windowStart], map: "push_batches_dedup_key")
+  @@map("push_batches")
+}
+
+model PushBatchItem {
+  batchId BigInt @map("batch_id")
+  sessionId BigInt @map("session_id")
+  messageId BigInt @map("message_id")
+  mention Boolean
+
+  @@id([sessionId, messageId])
+  @@map("push_batch_items")
+}
+
+model Report {
+  id BigInt @id @default(autoincrement())
+  reporterId BigInt @map("reporter_id")
+  targetUserId BigInt @map("target_user_id")
+  chatId BigInt? @map("chat_id")
+  messageSeq BigInt? @map("message_seq")
+  reason String
+  status String @default("open")
+  resolvedBy BigInt? @map("resolved_by")
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  @@map("reports")
+}
+
+model DeliverySample {
+  id BigInt @id @default(autoincrement())
+  sampledAt DateTime @map("sampled_at") @db.Timestamptz(6)
+  latencyMs Int @map("latency_ms")
+  @@map("delivery_samples")
+}
+
+model SeedRun {
+  id BigInt @id @default(autoincrement())
+  profile String
+  randomSeed Int @map("random_seed")
+  startedAt DateTime @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  @@map("seed_runs")
+}
+
+model TestClock {
+  id Int @id @db.SmallInt
+  frozenAt DateTime? @map("frozen_at") @db.Timestamptz(6)
+  offsetMs BigInt @default(0) @map("offset_ms")
+  @@map("test_clock")
+}
