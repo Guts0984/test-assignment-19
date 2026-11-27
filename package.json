@@ -1,0 +1,28 @@
+{
+  "name": "messenger",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:shared": "pnpm --filter @messenger/shared build",
+    "typecheck": "pnpm build:shared && pnpm -r typecheck",
+    "lint": "pnpm build:shared && eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "test": "pnpm build && pnpm -r --workspace-concurrency=1 test",
+    "build": "pnpm -r build",
+    "verify:env": "pnpm build && pnpm --filter @messenger/verify verify:env",
+    "ci:local": "bash scripts/ci-local.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.20.7",
+    "eslint": "9.39.5",
+    "eslint-plugin-boundaries": "5.4.0",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "3.2.7"
+  }
+}

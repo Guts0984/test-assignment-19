@@ -1,0 +1,13 @@
+{
+  "name": "@messenger/load",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@messenger/shared": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
