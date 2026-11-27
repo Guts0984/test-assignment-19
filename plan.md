@@ -99,10 +99,10 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 
 | ID | Requirement | Block | Proof |
 | --- | --- | --- | --- |
-| SD-01 | 100 000 users, 200 000 DMs, 5 000 groups | B3 | `SC:verify-seed` counts |
-| SD-02 | 10 000 000 messages over 2 years, some with edits, deletes, reactions and placeholder files | B3 | `SC:verify-seed` |
-| SD-03 | One group with 10 000 members and 1 000 000 messages | B3 | `SC:verify-seed` |
-| SD-04 | Demo users with dozens of unread chats, muted chats, blocks, several devices; logins in README | B3, B11 | `SC:verify-seed`, `ST:smoke` (demo login) |
+| SD-01 | 100 000 users, 200 000 DMs, 5 000 groups | B3 | `pnpm verify:seed` counts |
+| SD-02 | 10 000 000 messages over 2 years, some with edits, deletes, reactions and placeholder files | B3 | `pnpm verify:seed` |
+| SD-03 | One group with 10 000 members and 1 000 000 messages | B3 | `pnpm verify:seed` |
+| SD-04 | Demo users with dozens of unread chats, muted chats, blocks, several devices; logins in README | B3, B11 | `pnpm verify:seed`, `ST:smoke` (demo login) |
 | PS-01 | Push stub is a separate compose service; verifies signatures | B7 | `W:push-stub` (bad, missing, stale signature) |
 | PS-02 | Stub page per device: arrival time, text, chat number | B7 | `W:push-stub`, `E:muted-mention` (reads the page) |
 | PS-03 | Stub issues device tokens for the web client | B7, B8 | `AA:push-token` (forged token rejected), `E:muted-mention` |
@@ -296,6 +296,8 @@ Language (A-01): only `ASSIGNMENT.md` is Russian; plan, README, docs, code, comm
 | A-50 | Usernames: 3–32 of `a–z 0–9 _`, case-insensitive unique, reserved list |
 | A-51 | Latest releases of established majors rather than just-released ones: Node 22, pnpm 10, TypeScript 5.9, NestJS 11, Prisma 6, zod 4, Vitest 3, ESLint 9, BullMQ 5 |
 | A-52 | `.env` holds host-view addresses (`localhost`) so tests and scripts work on the host; docker compose overrides the service addresses |
+| A-53 | MinIO runs from the community image `pgsty/minio` (pinned tag, amd64 and arm64): official MinIO images are no longer published |
+| A-54 | Search runs in two stages: a newest-first walk of the last 2 000 messages of each of the caller's chats; only if the page is not full, the GIN index for older matches. A single plan took 2.4 s for a rare prefix |
 
 ## 4. Architecture
 
@@ -418,9 +420,9 @@ Key constraints: `UNIQUE(chat_id, seq)`, `UNIQUE(sender_id, client_msg_id)`, uni
 
 | Risk | Mitigation |
 | --- | --- |
-| Search on common words over 10M messages exceeds 300 ms | Measure in B3/B5: combine the GIN path with a bounded newest-first scan per chat, chosen by match density |
+| Search on common words over 10M messages exceeds 300 ms | Retired in B3: the two-stage plan (A-54) took at most 13 ms on the full seed for rare, common, prefix and no-hit terms |
 | 10 000 test sockets on one 8-core machine skew delivery timing | Multiple client processes, `nofile` ulimits, nginx `worker_connections`, timestamps from one monotonic host clock |
-| Full seed duration and size | `COPY`, indexes built after load, resumable via `seed_runs` |
+| Full seed duration and size | Measured in B3: 177 s and 4.9 GB on 8 cores; 41/41 seed checks pass |
 | Global sequencer contention | Batching by design; measured under `pnpm load` |
 
 ## 5. Environment variables
@@ -629,7 +631,7 @@ README sections (DL-18..26) plus demo logins are written in B11 and checked by `
 - [x] Phase 0: plan approved
 - [x] B1 scaffold, env, CI
 - [x] B2 schema and shared domain
-- [ ] B3 seed
+- [x] B3 seed (full seed: 177 s, 4.9 GB, 41/41 checks)
 - [ ] B4 api core
 - [ ] B5 chats, messages, sync, search, files
 - [ ] B6 realtime and two copies

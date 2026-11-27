@@ -6,6 +6,7 @@ import { envSchema as apiSchema } from '../../../../apps/api/src/config/env.sche
 import { publicEnvSchema } from '../../../../apps/web/src/config/env.public.schema';
 import { envSchema as webSchema } from '../../../../apps/web/src/config/env.schema';
 import { envSchema as workerSchema } from '../../../../apps/worker/src/config/env.schema';
+import { envSchema as seedSchema } from '../../../seed/src/config/env.schema';
 import { envSchema as stubSchema } from '../../../../services/push-stub/src/config/env.schema';
 import { envSchema as loadSchema } from '../../../load/src/config/env.schema';
 import { parseDotenv, parsePlanVariables, readRepoFile } from './env-files';
@@ -19,6 +20,7 @@ const apps: readonly (readonly [string, z.ZodObject])[] = [
   ['web (public)', publicEnvSchema],
   ['push-stub', stubSchema],
   ['load', loadSchema],
+  ['seed', seedSchema],
 ];
 
 const example = parseDotenv(readRepoFile('.env.example'));

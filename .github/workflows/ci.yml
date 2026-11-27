@@ -36,9 +36,26 @@ jobs:
           cache: pnpm
       - run: cp .env.example .env
       - name: Start backing services
-        run: docker compose up -d --wait postgres redis
+        run: docker compose up -d --wait postgres redis minio
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --tail 300
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SEED_PROFILE: small
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - run: docker compose up -d --wait postgres redis minio
+      - name: Migrate and seed an empty database
+        run: docker compose run --build --rm migrate
+      - name: Verify the seed
+        run: docker compose run --rm migrate node scripts/seed/dist/verify/main.js
       - name: Service logs
         if: failure()
         run: docker compose logs --tail 300

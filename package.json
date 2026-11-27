@@ -13,7 +13,8 @@
     "build": "pnpm -r build",
     "verify:env": "pnpm build && pnpm --filter @messenger/verify verify:env",
     "ci:local": "bash scripts/ci-local.sh",
-    "build:libs": "pnpm --filter './packages/*' build"
+    "build:libs": "pnpm --filter './packages/*' build",
+    "verify:seed": "node --env-file=.env scripts/seed/dist/verify/main.js"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
