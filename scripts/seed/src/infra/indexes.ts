@@ -9,7 +9,7 @@ export interface Index {
 /** Secondary indexes of the loaded tables, read from the migrations that define them. */
 export const secondaryIndexes = (tables: readonly string[]): readonly Index[] => {
   const root = join(dirname(require.resolve('@messenger/db/client')), '../prisma/migrations');
-  return readdirSync(root, { withFileTypes: true })
+  const found = readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort()
@@ -20,4 +20,6 @@ export const secondaryIndexes = (tables: readonly string[]): readonly Index[] =>
     ])
     .filter((match) => tables.includes(match[2] ?? ''))
     .map((match) => ({ name: match[1] ?? '', create: match[0] }));
+  // A later migration may define an index again: the last definition is the valid one.
+  return [...new Map(found.map((index) => [index.name, index])).values()];
 };

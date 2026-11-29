@@ -5,7 +5,9 @@
  * OpenAPI spec version: 1.0
  */
 import type { JobListDtoOutputJobsItem } from './jobListDtoOutputJobsItem';
+import type { JobListDtoOutputNextBefore } from './jobListDtoOutputNextBefore';
 
 export interface JobListDtoOutput {
   jobs: JobListDtoOutputJobsItem[];
+  nextBefore: JobListDtoOutputNextBefore;
 }

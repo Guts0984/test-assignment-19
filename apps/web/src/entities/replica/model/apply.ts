@@ -1,4 +1,5 @@
 import type { Change } from '@messenger/shared/schemas/changes';
+import type { Message } from '@messenger/shared/schemas/entities';
 import { applyChanges, dropHistory, rejoinedChats } from '@messenger/shared/sync/merge';
 import type { ChatSlot, DeviceState } from '@messenger/shared/sync/state';
 
@@ -34,6 +35,34 @@ export const step = (
   );
   const trimmed = touched.map(([id, slot]) => [id, trimSlot(slot, limit)] as const);
   return { ...fresh, chats: { ...fresh.chats, ...Object.fromEntries(trimmed) } };
+};
+
+/** Newer versions of messages the device does not keep, by `chatId:seq`. */
+export type Outside = Readonly<Record<string, Message>>;
+
+export const OUTSIDE_LIMIT = 500;
+
+/**
+ * Older history on screen comes from pages fetched earlier. An edit, deletion or
+ * reaction below the kept window is remembered here, in memory only, so that those
+ * pages do not go on showing what has changed. The oldest entries are dropped.
+ */
+export const outsideUpdates = (
+  before: Outside,
+  changes: readonly Change[],
+  state: DeviceState,
+  limit = OUTSIDE_LIMIT,
+): Outside => {
+  const next = new Map(Object.entries(before));
+  for (const change of changes) {
+    if (change.type !== 'message') continue;
+    const { chatId, seq, rev } = change.message;
+    const key = `${chatId}:${seq}`;
+    if (state.chats[chatId]?.messages[seq] || (next.get(key)?.rev ?? 0) >= rev) continue;
+    next.delete(key);
+    next.set(key, change.message);
+  }
+  return Object.fromEntries([...next].slice(-limit));
 };
 
 export const chatIdsOf = (changes: readonly Change[]): readonly number[] => [

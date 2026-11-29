@@ -10,9 +10,10 @@ const scrubQuote = (message: Message): Message =>
     ? message
     : { ...message, replyTo: { ...message.replyTo, snippet: null } };
 
-/** Live events omit quote snippets, which depend on the viewer; sync pages include them. */
-const addsSnippet = (current: Message, incoming: Message): boolean =>
-  current.replyTo?.snippet === null && typeof incoming.replyTo?.snippet === 'string';
+/** Live events carry only the seq of a quote; sync pages show what the viewer may see. */
+const addsQuote = (current: Message, incoming: Message): boolean =>
+  (current.replyTo?.snippet === null && typeof incoming.replyTo?.snippet === 'string') ||
+  (current.replyTo?.senderId === null && typeof incoming.replyTo?.senderId === 'number');
 
 /**
  * Stores a message and erases quotes of deleted messages, whichever arrives first,
@@ -21,7 +22,7 @@ const addsSnippet = (current: Message, incoming: Message): boolean =>
 export const putMessage = (messages: Record<number, Message>, incoming: Message): void => {
   const current = messages[incoming.seq];
   if (current !== undefined && current.rev > incoming.rev) return;
-  if (current?.rev === incoming.rev && !addsSnippet(current, incoming)) return;
+  if (current?.rev === incoming.rev && !addsQuote(current, incoming)) return;
   const quoted = incoming.replyTo === null ? undefined : messages[incoming.replyTo.seq];
   messages[incoming.seq] = quoted?.state === 'deleted' ? scrubQuote(incoming) : incoming;
   if (incoming.state !== 'deleted') return;

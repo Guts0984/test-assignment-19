@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isBlank, REACTIONS } from '../../messages/text';
 import { changeSchema } from '../changes';
 import { messageSchema } from '../entities';
-import { idParam, idSchema, storableText } from './common';
+import { idParam, idSchema, MAX_INT32, storableText } from './common';
 
 /** Hard ceiling; the configured limit is checked by the server. */
 const text = storableText(20_000)
@@ -28,7 +28,7 @@ export const sendMessageSchema = z
     error: 'a forwarded message cannot carry anything else',
   });
 
-export const editMessageSchema = z.strictObject({ text, version: idSchema });
+export const editMessageSchema = z.strictObject({ text, version: idSchema.max(MAX_INT32) });
 export const reactionSchema = z.strictObject({ emoji: z.enum(REACTIONS) });
 export const deleteQuerySchema = z.strictObject({ scope: z.enum(['me', 'everyone']) });
 export const chatParamSchema = z.strictObject({ chatId: idParam });
@@ -72,6 +72,10 @@ export const searchRequestSchema = z.strictObject({
   cursor: z
     .string()
     .regex(/^\d{1,15}_\d{1,15}$/)
+    // The first part is a time: nothing after the year 9999 can be stored.
+    .refine((cursor) => Number(cursor.split('_')[0]) <= 253_402_300_799_999, {
+      error: 'not a cursor of this search',
+    })
     .optional(),
 });
 export const searchResultSchema = z.object({

@@ -26,6 +26,7 @@ stack() { SEED_PROFILE=small docker compose -p messenger-ci "$@"; }
 trap 'stack down -v >/dev/null 2>&1 || true; cleanup' EXIT
 stack up --build -d --wait --wait-timeout 600
 pnpm test:stack
+pnpm test:e2e
 LOAD_USERS=40 LOAD_DURATION_S=60 LOAD_MSG_RATE=20 LOAD_FLUSH_AT_S=30 pnpm load
 PERF_SAMPLES=100 PERF_CONCURRENCY=1 pnpm perf
 PERF_BIG_MEMBERS=1000 PERF_BIG_SENDS=40 pnpm perf big-group

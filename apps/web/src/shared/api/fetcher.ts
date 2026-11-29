@@ -40,12 +40,28 @@ const parseBody = (text: string): unknown => {
   }
 };
 
+/** A request that is never answered must end, or whatever waits for it waits for ever. */
+const REQUEST_TIMEOUT_MS = 30_000;
+/** A 20 MB file on a slow link. */
+const UPLOAD_TIMEOUT_MS = 5 * 60_000;
+
+const deadline = (init: RequestInit): AbortSignal => {
+  const upload = init.body instanceof Blob;
+  const limit = AbortSignal.timeout(upload ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+  return init.signal ? AbortSignal.any([init.signal, limit]) : limit;
+};
+
 const send = (url: string, init: RequestInit): Promise<Response> => {
   const { baseUrl, accessToken } = transport.current;
   const headers = new Headers(init.headers);
   const token = accessToken();
   if (token) headers.set('authorization', `Bearer ${token}`);
-  return fetch(`${baseUrl}${url}`, { ...init, headers, credentials: 'include' });
+  return fetch(`${baseUrl}${url}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+    signal: deadline(init),
+  });
 };
 
 /**
@@ -58,7 +74,14 @@ export const apiFetch = async <T>(url: string, init: RequestInit = {}): Promise<
     if (await transport.current.refresh()) response = await send(url, init);
   }
   const body = parseBody(await response.text());
-  // eslint-disable-next-line @typescript-eslint/only-throw-error -- a typed failure value
-  if (!response.ok) throw failure(response.status, body);
+  if (!response.ok) {
+    const failed = failure(response.status, body);
+    // A banned account is refused with 403, not 401: the refresh then ends the session.
+    if (failed.error.code === 'ACCOUNT_BANNED' && !url.startsWith('/api/auth/')) {
+      await transport.current.refresh();
+    }
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- a typed failure value
+    throw failed;
+  }
   return body as T;
 };

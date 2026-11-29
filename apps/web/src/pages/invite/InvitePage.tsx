@@ -1,6 +1,7 @@
 import { chatViewSchema } from '@messenger/shared/schemas/api/chats';
 import { invitesJoin, useInvitesPreview } from '../../shared/api/generated/invites/invites';
 import { errorText } from '../../shared/lib/form-errors';
+import { memberCountText } from '../../shared/lib/format';
 import { navigate } from '../../shared/lib/location';
 import { chatPath } from '../../shared/lib/routes';
 import { useAction } from '../../shared/lib/use-action';
@@ -31,7 +32,7 @@ export const InvitePage = ({ token }: { readonly token: string }) => {
         {preview.data && (
           <>
             <p className="text-lg font-semibold">{preview.data.title}</p>
-            <p className="text-slate-500">{preview.data.memberCount} members</p>
+            <p className="text-slate-500">{memberCountText(preview.data.memberCount)}</p>
             {preview.data.alreadyMember ? (
               <Button onClick={() => navigate(chatPath(preview.data.chatId))}>Open chat</Button>
             ) : (

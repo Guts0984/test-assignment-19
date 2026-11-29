@@ -82,37 +82,61 @@ const sendOne = async (deps: FlushDeps, entry: OutboxEntry): Promise<boolean> =>
   }
 };
 
-const exclusively = async (task: () => Promise<void>): Promise<void> => {
+interface Lane {
+  /** Asked for again during a run: it starts over, so nothing added meanwhile waits. */
+  again: boolean;
+  done: Promise<void>;
+}
+
+/** Sends the entries of one chat, oldest first, until one has to wait. */
+const inOrder = async (deps: FlushDeps, chatId: number, lane: Lane): Promise<void> => {
+  // A function, as the flag is set by other calls while this one waits.
+  const wanted = (): boolean => lane.again;
+  do {
+    lane.again = false;
+    const entries = await deps.outbox.reload();
+    for (const entry of entries) {
+      if (entry.chatId !== chatId || entry.status !== 'sending') continue;
+      if (deps.online() && (await sendOne(deps, entry))) continue;
+      // Sending resumes when the retry is due or the connection is back.
+      lane.again = false;
+      return;
+    }
+  } while (wanted());
+};
+
+/** One tab at a time sends to a chat. */
+const exclusively = async (chatId: number, task: () => Promise<void>): Promise<void> => {
   if (typeof navigator !== 'undefined' && 'locks' in navigator) {
-    await navigator.locks.request('mf-outbox', task);
+    await navigator.locks.request(`mf-outbox-${chatId}`, task);
   } else {
     await task();
   }
 };
 
 /**
- * Sends the outbox in order, chat by chat. One run at a time, across tabs too; a call
- * during a run makes it start over, so nothing added meanwhile waits.
+ * Sends the outbox, each chat in order and on its own: a slow or unanswered request
+ * holds up its chat only, including for messages written while it is in progress.
  */
 export const createFlusher = (deps: FlushDeps) => {
-  let running: Promise<void> | null = null;
-  // Set by calls that arrive during a run; an object, as it changes across awaits.
-  const asked: { again: boolean } = { again: false };
-  const wanted = () => asked.again;
-  const run = async () => {
-    do {
-      asked.again = false;
-      if (!deps.online()) return;
-      const stopped = new Set<number>();
-      for (const entry of await deps.outbox.reload()) {
-        if (entry.status !== 'sending' || stopped.has(entry.chatId)) continue;
-        if (!(await sendOne(deps, entry))) stopped.add(entry.chatId);
-      }
-    } while (wanted());
+  const lanes = new Map<number, Lane>();
+  const open = (chatId: number): Promise<void> => {
+    const current = lanes.get(chatId);
+    if (current) {
+      current.again = true;
+      return current.done;
+    }
+    const lane: Lane = { again: false, done: Promise.resolve() };
+    lanes.set(chatId, lane);
+    lane.done = exclusively(chatId, () => inOrder(deps, chatId, lane))
+      .finally(() => lanes.delete(chatId))
+      // Asked for after the last look at the outbox.
+      .then(() => (lane.again ? open(chatId) : undefined));
+    return lane.done;
   };
-  return (): Promise<void> => {
-    if (running) asked.again = true;
-    running ??= exclusively(run).finally(() => (running = null));
-    return running;
+  return async (): Promise<void> => {
+    if (!deps.online()) return;
+    const waiting = (await deps.outbox.reload()).filter((entry) => entry.status === 'sending');
+    await Promise.all([...new Set(waiting.map((entry) => entry.chatId))].map(open));
   };
 };

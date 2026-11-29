@@ -8,7 +8,9 @@ import { apiError } from '../common/api-error';
 const TAKE = `
 local now, window, max, member = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), ARGV[4]
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
-if redis.call('ZSCORE', KEYS[1], member) then return 0 end
+if redis.call('ZSCORE', KEYS[1], member) or redis.call('ZSCORE', KEYS[1], member .. ':kept') then
+  return -1
+end
 if redis.call('ZCARD', KEYS[1]) >= max then
   local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
   return math.max(1, tonumber(oldest[2]) + window - now)
@@ -30,8 +32,16 @@ export interface Attempt {
 }
 
 export interface Taken {
-  /** Gives the slot back, e.g. after a successful login. */
+  /**
+   * Gives the slot back, e.g. after a successful login. A call that only reused a slot
+   * counted by another one has nothing to give back.
+   */
   readonly refund: () => Promise<void>;
+  /**
+   * Counts the attempt for good, from now on: a twin's refund no longer touches it, and
+   * time spent waiting for a lock does not shorten the window.
+   */
+  readonly confirm: () => Promise<void>;
 }
 
 export interface Limiter {
@@ -39,7 +49,10 @@ export interface Limiter {
   readonly take: (attempt: Attempt) => Promise<Taken>;
 }
 
-const unlimited: Taken = { refund: () => Promise.resolve() };
+const unlimited: Taken = {
+  refund: () => Promise.resolve(),
+  confirm: () => Promise.resolve(),
+};
 
 export const createLimiter = (redis: Redis, clock: Clock): Limiter => ({
   take: async ({ key, rule, onFailure, member = randomUUID() }) => {
@@ -55,9 +68,20 @@ export const createLimiter = (redis: Redis, clock: Clock): Limiter => ({
     if (waitMs > 0) {
       throw apiError('RATE_LIMITED', { retryAfterSeconds: Math.ceil(waitMs / 1000) });
     }
+    const owned = waitMs === 0;
     return {
       refund: async () => {
-        await redis.zrem(name, member).catch(() => undefined);
+        if (owned) await redis.zrem(name, member).catch(() => undefined);
+      },
+      confirm: async () => {
+        const at = (await clock.now()).getTime();
+        await redis
+          .multi()
+          .zrem(name, member)
+          .zadd(name, at, `${member}:kept`)
+          .pexpire(name, rule.windowMs)
+          .exec()
+          .catch(() => undefined);
       },
     };
   },

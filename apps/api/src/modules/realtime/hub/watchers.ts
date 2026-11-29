@@ -1,7 +1,14 @@
 import type { Db } from '@messenger/db/client';
 import type { Presence } from '@messenger/shared/schemas/socket';
 import type { Socket } from 'socket.io';
-import { presenceFor, sharingChats } from '../../presence/presence.view';
+import {
+  blocksAgainst,
+  factsOf,
+  presenceFor,
+  sharingChats,
+  sharingPairs,
+  shownTo,
+} from '../../presence/presence.view';
 import type { PresenceStore } from '../../presence/presence.store';
 import { dataOf } from './rooms';
 
@@ -37,12 +44,31 @@ export const createWatchers = (db: Db, store: PresenceStore): Watchers => {
       watched.delete(socket);
     },
     refresh: async () => {
-      for (const [socket, known] of watched) {
-        for (const presence of await tell(socket, [...known.keys()])) {
-          if (known.get(presence.userId) === fingerprint(presence)) continue;
-          known.set(presence.userId, fingerprint(presence));
-          socket.emit('presence', presence);
-        }
+      if (watched.size === 0) return;
+      // One look at everyone watched, whatever the number of watchers.
+      const people = [...new Set([...watched.values()].flatMap((known) => [...known.keys()]))];
+      const watching = [...new Set([...watched.keys()].map((s) => dataOf(s).userId))];
+      const facts = new Map((await factsOf(db, store, people)).map((f) => [f.userId, f]));
+      const blocks = await blocksAgainst(db, people, watching);
+      const changed = [...watched].flatMap(([socket, known]) => {
+        const watcherId = dataOf(socket).userId;
+        return [...known].flatMap(([id, told]) => {
+          const one = facts.get(id);
+          const presence = one && shownTo(one, blocks.has(`${id}:${watcherId}`));
+          if (!presence || fingerprint(presence) === told) return [];
+          return [{ socket, known, watcherId, presence }];
+        });
+      });
+      const sharing = await sharingPairs(
+        db,
+        changed.map((c) => [c.watcherId, c.presence.userId] as const),
+      );
+      for (const { socket, known, watcherId, presence } of changed) {
+        // The connection may have left, or chosen other people, meanwhile.
+        if (watched.get(socket) !== known) continue;
+        if (!sharing.has(`${watcherId}:${presence.userId}`)) continue;
+        known.set(presence.userId, fingerprint(presence));
+        socket.emit('presence', presence);
       }
     },
   };

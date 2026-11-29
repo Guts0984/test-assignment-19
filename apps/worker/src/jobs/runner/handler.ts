@@ -11,6 +11,8 @@ export const later = (at: Date): Outcome => ({ kind: 'later', at });
 
 export interface JobContext {
   readonly jobId: bigint;
+  /** A failure of this run is final. */
+  readonly lastAttempt: boolean;
   /** Extends the claim, optionally saving a checkpoint. Throws if the claim was lost. */
   readonly progress: (payload?: object) => Promise<void>;
 }

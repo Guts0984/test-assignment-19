@@ -7,7 +7,8 @@ import { cx } from '../../../shared/lib/classes';
 import { shortTime } from '../../../shared/lib/format';
 import { chatPath } from '../../../shared/lib/routes';
 import { Link } from '../../../shared/ui/Link';
-import { Avatar, Badge, Spinner } from '../../../shared/ui/surfaces';
+import { Badge, Spinner } from '../../../shared/ui/surfaces';
+import { ChatAvatar } from './ChatAvatar';
 
 export interface ChatListProps {
   readonly activeChatId: number | null;
@@ -63,8 +64,9 @@ export const ChatList = ({ activeChatId, moderator }: ChatListProps) => {
                   chat.chatId === activeChatId && 'bg-sky-50 dark:bg-slate-800',
                 )}
               >
-                <Avatar
+                <ChatAvatar
                   name={chat.title}
+                  photoFileId={chat.photoFileId}
                   online={chat.peerId ? (presence[chat.peerId]?.online ?? false) : false}
                 />
                 <span className="min-w-0 flex-1">

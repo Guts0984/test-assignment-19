@@ -42,7 +42,7 @@ const recent = async (tx: Tx, search: Search, window: number): Promise<Hit[] | n
         WHERE m.chat_id = ms.chat_id
           AND m.seq > greatest(ms.history_from_seq, c.last_seq - ${window})
         ORDER BY m.seq DESC OFFSET 0) r
-      WHERE r.tsv @@ to_tsquery('simple', ${search.query}) AND ${visible} ${older}
+      WHERE r.tsv @@ ${search.query}::text::tsquery AND ${visible} ${older}
       ORDER BY r.seq DESC LIMIT ${search.limit}) x
     WHERE ms.user_id = ${search.userId} AND ms.removed_at IS NULL ${chats}
     ORDER BY x.created_at DESC, x.id DESC LIMIT ${search.limit}`;
@@ -65,7 +65,7 @@ const everything = (tx: Tx, search: Search): Promise<Hit[]> => {
       WHERE m.chat_id = ANY(ARRAY(
           SELECT ms.chat_id FROM memberships ms
           WHERE ms.user_id = ${search.userId} AND ms.removed_at IS NULL ${chats}))
-        AND m.tsv @@ to_tsquery('simple', ${search.query}))
+        AND m.tsv @@ ${search.query}::text::tsquery)
     SELECT r.id, r.created_at FROM hits r
     JOIN memberships ms ON ms.chat_id = r.chat_id AND ms.user_id = ${search.userId}
       AND ms.removed_at IS NULL
@@ -74,7 +74,9 @@ const everything = (tx: Tx, search: Search): Promise<Hit[]> => {
 };
 
 export const searchHits = async (tx: Tx, search: Search): Promise<Hit[]> => {
-  for (const window of RECENT_WINDOWS) {
+  // Several words rarely fill a page from the smallest window: skip straight past it.
+  const windows = search.query.includes(' & ') ? RECENT_WINDOWS.slice(1) : RECENT_WINDOWS;
+  for (const window of windows) {
     const hits = await recent(tx, search, window);
     if (hits) return hits;
   }

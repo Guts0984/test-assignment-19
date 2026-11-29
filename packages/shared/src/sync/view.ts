@@ -77,11 +77,8 @@ export const hasGap = (state: DeviceState, chatId: number): boolean => {
 const comparableQuote = (slot: ChatSlot, message: Message) => {
   if (message.replyTo === null) return null;
   const quoted = slot.messages[message.replyTo.seq];
-  return {
-    seq: message.replyTo.seq,
-    senderId: message.replyTo.senderId,
-    deleted: quoted?.state === 'deleted',
-  };
+  // The sender is only in copies made for one viewer, so it is not compared.
+  return { seq: message.replyTo.seq, deleted: quoted?.state === 'deleted' };
 };
 
 /** Canonical view used to compare devices with each other and with the server. */

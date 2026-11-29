@@ -7,14 +7,20 @@ export interface FeedSource {
   readonly slot: ChatSlot | undefined;
   /** The pages reach the newest message, so live ones follow them. */
   readonly atEnd: boolean;
+  /** Newer versions of messages the device does not keep, by `chatId:seq`. */
+  readonly outside?: Readonly<Record<string, Message>>;
 }
 
 /**
  * What the feed shows: history pages, overridden by newer revisions from the replica,
  * followed by live messages. Without pages (offline) the replica's window is shown.
  */
-export const mergeFeed = ({ pages, slot, atEnd }: FeedSource): readonly Message[] => {
-  const bySeq = new Map(pages.map((message) => [message.seq, message]));
+export const mergeFeed = ({ pages, slot, atEnd, outside = {} }: FeedSource): readonly Message[] => {
+  const current = (message: Message): Message => {
+    const changed = outside[`${message.chatId}:${message.seq}`];
+    return changed && changed.rev > message.rev ? changed : message;
+  };
+  const bySeq = new Map(pages.map((message) => [message.seq, current(message)]));
   const live = Object.values(slot?.messages ?? {});
   const last = pages.reduce((most, message) => Math.max(most, message.seq), 0);
   const floor = pages.length === 0 ? (slot?.windowStart ?? 0) : 0;

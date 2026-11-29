@@ -3,7 +3,7 @@ import { limitRule } from '@messenger/shared/limits/sliding-window';
 import type { loginSchema, Session } from '@messenger/shared/schemas/api/auth';
 import { hash, verify } from '@node-rs/argon2';
 import type { z } from 'zod';
-import { apiError } from '../../../common/api-error';
+import { apiError, isApiError } from '../../../common/api-error';
 import { readMe } from '../repo/me.repo';
 import { issueRefreshToken } from '../repo/sessions.repo';
 import { digest } from '../secrets';
@@ -24,8 +24,10 @@ let decoy: Promise<string> | undefined;
 const decoyHash = () => (decoy ??= hash('decoy-password-for-unknown-accounts'));
 
 /**
- * Failed attempts count per account and address; addresses the account never used
- * also share one account-wide budget, so strangers cannot lock the owner out.
+ * Failed attempts count per account and address; addresses the account never used also
+ * share one account-wide budget. When strangers have spent it, an address that has not
+ * tried yet still gets its first attempt of the window: guessing stays slow, and nobody
+ * can lock the owner out of a new device.
  */
 const reserveAttempt = async (
   { db, env, limiter }: AuthDeps,
@@ -42,12 +44,22 @@ const reserveAttempt = async (
   });
   const known = userId && (await db.session.findFirst({ where: { userId, ip } }));
   if (known) return [own];
-  const shared = await limiter.take({
+  const refusedAsNull = (error: unknown): null => {
+    if (isApiError(error, 'RATE_LIMITED')) return null;
+    throw error;
+  };
+  // Spent by the first attempt of an address, whoever pays for it.
+  const first = await limiter
+    .take({ key: `login-first:${account}:${ip}`, rule: rule(1), onFailure: 'closed' })
+    .catch(refusedAsNull);
+  const shared = limiter.take({
     key: `login-account:${account}`,
     rule: rule(env.LIMIT_LOGIN_ACCOUNT_MAX),
     onFailure: 'closed',
   });
-  return [own, shared];
+  if (!first) return [own, await shared];
+  const budget = await shared.catch(refusedAsNull);
+  return budget ? [own, first, budget] : [own, first];
 };
 
 export const login = async (

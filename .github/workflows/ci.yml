@@ -45,9 +45,26 @@ jobs:
         if: failure()
         run: docker compose logs --tail 300
 
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: cp .env.example .env
+      - name: Start backing services
+        run: docker compose up -d --wait postgres redis minio mail
+      - run: pnpm install --frozen-lockfile
+      - name: Switch off each protection and require its tests to fail
+        run: pnpm mutation
+
   compose:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       SEED_PROFILE: small
       # Limits that would fire by accident are raised; the message limit stays.
@@ -66,8 +83,20 @@ jobs:
         run: docker compose run --rm migrate node scripts/seed/dist/verify/main.js
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:libs
-      - name: Tests through nginx against both api copies
+      - name: Tests through nginx, with limits, process kills and Redis loss
         run: pnpm test:stack
+      - name: Install the browser
+        run: pnpm --filter @messenger/e2e exec playwright install --with-deps chromium
+      - name: Browser scenarios, one context per device
+        run: pnpm test:e2e
+      - name: Browser traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: tests/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Load with network drops and a Redis flush, then compare every device
         run: pnpm load
         env:

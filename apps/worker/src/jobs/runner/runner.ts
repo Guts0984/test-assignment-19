@@ -29,7 +29,8 @@ export const createRunner = (deps: Deps, handlers: Handlers, owner: string): Run
     const beat = setInterval(() => void progress().catch(() => undefined), lease / 3);
     let outcome: Outcome;
     try {
-      outcome = await handler.run(deps, payload, { jobId: job.id, progress });
+      const lastAttempt = job.attempts >= policyOf(deps, job.type).maxAttempts;
+      outcome = await handler.run(deps, payload, { jobId: job.id, lastAttempt, progress });
     } catch (error) {
       const retryAt = nextAttemptAt(policyOf(deps, job.type), job.attempts, await deps.clock.now());
       if (!retryAt) await handler.exhausted?.(deps, payload);

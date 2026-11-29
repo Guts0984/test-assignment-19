@@ -21,6 +21,18 @@ describe('feed', () => {
     expect(seqs(mergeFeed({ pages, slot: live, atEnd: false }))).toEqual(['5:2', '6:3']);
   });
 
+  it('shows what changed below the kept window, never something older', () => {
+    const old = [message(5, 2, { chatId: 1 }), message(6, 4, { chatId: 1 })];
+    const outside = {
+      '1:5': message(5, 3, { chatId: 1, state: 'deleted', text: null }),
+      '1:6': message(6, 1, { chatId: 1 }),
+      '2:5': message(5, 9, { chatId: 2 }),
+    };
+    const shown = mergeFeed({ pages: old, slot: slot([]), atEnd: false, outside });
+    expect(seqs(shown)).toEqual(['5:3', '6:4']);
+    expect(shown[0]?.text).toBeNull();
+  });
+
   it('shows the device`s window without pages', () => {
     const live = slot([message(3), message(9), message(8)], { windowStart: 8 });
     expect(seqs(mergeFeed({ pages: [], slot: live, atEnd: true }))).toEqual(['8:1', '9:1']);

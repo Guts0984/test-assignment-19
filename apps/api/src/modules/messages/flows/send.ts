@@ -5,7 +5,7 @@ import { firstUrl } from '@messenger/shared/messages/text';
 import { slowModeWaitMs } from '@messenger/shared/permissions/chat';
 import type { SendMessage } from '@messenger/shared/schemas/api/messages';
 import type { Message } from '@messenger/shared/schemas/entities';
-import { apiError } from '../../../common/api-error';
+import { apiError, isApiError } from '../../../common/api-error';
 import {
   lockChat,
   requireMember,
@@ -99,21 +99,32 @@ export const sendMessage = async (
     key: `message:${userId}:${chatId}`,
     rule: limitRule(deps.env.LIMIT_MESSAGES_MAX, deps.env.LIMIT_MESSAGES_WINDOW_S),
     onFailure: 'open',
-    member: input.clientMsgId,
+    // The body is part of the name: a different body under the same id is another
+    // attempt, whose failure must not give back this one's slot.
+    member: `${input.clientMsgId}:${hash.toString('base64url')}`,
   });
   let stored: Repeat;
   try {
     const forwarded = input.forwardFrom
-      ? await readForwardSource(deps, userId, input.forwardFrom)
+      ? await readForwardSource(deps, userId, input.forwardFrom, chatId)
       : null;
     const request = { userId, chatId, input, hash };
     stored = await transaction(deps, (tx) => store(deps, tx, request, forwarded));
   } catch (error) {
-    await slot.refund();
+    // Nothing is given back once a twin of this very request has been stored.
+    const twin = await findRepeat(deps.db, userId, input.clientMsgId, chatId, hash).catch(
+      (failure: unknown) => {
+        // A conflict stored something else: this attempt stored nothing.
+        if (isApiError(failure, 'IDEMPOTENCY_CONFLICT')) return null;
+        throw error;
+      },
+    );
+    if (!twin) await slot.refund();
     throw error;
   }
   const { message, access, fresh } = stored;
   if (!fresh) return viewerMessage(deps.db, message, access.member);
+  await slot.confirm();
   const shared = await broadcastMessage(deps.db, message);
   deps.publisher.toChat(chatId, Number(access.chat.membershipEpoch), [
     { type: 'message', message: shared },

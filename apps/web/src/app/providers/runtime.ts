@@ -71,7 +71,7 @@ export const startRuntime = (db: LocalDb, me: Me): Runtime => {
       Object.values(replica.store.get().state.chats[chatId]?.messages ?? {}).some(
         (m) => m.senderId === me.id && m.clientMsgId === clientMsgId,
       ),
-    online: () => navigator.onLine && accessToken() !== null,
+    online: () => !stopped && navigator.onLine && accessToken() !== null,
     retryIn: (ms) => after(ms, () => quietly(flush())),
   });
 
@@ -144,7 +144,10 @@ export const startRuntime = (db: LocalDb, me: Me): Runtime => {
     quietly(engine.sync().then(flush));
     if (!connection.socket.connected) connection.socket.connect();
   };
+  // A connection may outlive the network by minutes; offline is offline at once.
+  const pause = () => connection.socket.disconnect();
   window.addEventListener('online', resume);
+  window.addEventListener('offline', pause);
   const interval = setInterval(syncSoon, SYNC_EVERY_MS);
 
   // The stored replica shows at once; the network brings it up to date.
@@ -176,6 +179,7 @@ export const startRuntime = (db: LocalDb, me: Me): Runtime => {
       clearInterval(interval);
       for (const timer of timers) clearTimeout(timer);
       window.removeEventListener('online', resume);
+      window.removeEventListener('offline', pause);
       connection.close();
     },
   };

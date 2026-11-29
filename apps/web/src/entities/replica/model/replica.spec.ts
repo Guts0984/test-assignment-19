@@ -141,6 +141,17 @@ describe('replica storage', () => {
     expect(await db.count('messages')).toBe(WINDOW_LIMIT);
   });
 
+  it('remembers a deletion of a message too old to be kept', async () => {
+    const replica = createReplica(await database(), 1);
+    await replica.replace(base, 0);
+    const many = Array.from({ length: WINDOW_LIMIT + 50 }, (_, i) => message(i + 1));
+    await replica.apply(many.map((m) => ({ type: 'message', message: m })));
+    const erased: Message = { ...message(1, 2), text: null, state: 'deleted' };
+    await replica.apply([{ type: 'message', message: erased }]);
+    expect(replica.store.get().state.chats[1]?.messages[1]).toBeUndefined();
+    expect(replica.store.get().outside['1:1']).toEqual(erased);
+  });
+
   it('erases deleted text from the disk', async () => {
     const db = await database();
     const replica = createReplica(db, 1);

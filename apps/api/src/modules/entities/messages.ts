@@ -82,17 +82,19 @@ export const hydrateMessages = async (
     if (row.replyToSeq === null) return null;
     const seq = Number(row.replyToSeq);
     const target = quoted.get(key(row.chatId, row.replyToSeq));
+    // A broadcast reaches people with different histories: it names nobody.
     const visible =
       target !== undefined &&
+      viewer !== null &&
       !target.hidden &&
-      (viewer === null || row.replyToSeq > (viewer.historyFrom.get(row.chatId) ?? 0n));
+      row.replyToSeq > (viewer.historyFrom.get(row.chatId) ?? 0n);
     if (!visible) return { seq, senderId: null, senderName: null, snippet: null };
     const { senderId, text } = target.row;
     return {
       seq,
       senderId: Number(senderId),
       senderName: name(senderId),
-      snippet: viewer === null || text === null ? null : snippetOf(text),
+      snippet: text === null ? null : snippetOf(text),
     };
   };
 

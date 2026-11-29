@@ -9,7 +9,7 @@ export interface EditMessageDto {
   /** @maxLength 20000 */
   text: string;
   /**
-   * @maximum 9007199254740991
+   * @maximum 2147483647
    */
   version: number;
 }

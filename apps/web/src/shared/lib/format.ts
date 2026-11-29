@@ -17,3 +17,6 @@ export const fileSize = (bytes: number): string => {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
+
+export const memberCountText = (count: number): string =>
+  count === 1 ? '1 member' : `${count} members`;

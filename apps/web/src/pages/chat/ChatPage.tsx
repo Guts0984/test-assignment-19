@@ -166,7 +166,12 @@ export const ChatPage = ({ chatId }: { readonly chatId: number }) => {
           Unblock this user to send messages.
         </p>
       ) : (
-        <Composer chatId={chatId} reply={reply} onCancelReply={() => setReply(null)} />
+        <Composer
+          chatId={chatId}
+          group={chat.type === 'group'}
+          reply={reply}
+          onCancelReply={() => setReply(null)}
+        />
       )}
       {open?.kind === 'edit' && <EditDialog message={open.message} onClose={() => setOpen(null)} />}
       {open?.kind === 'forward' && (

@@ -43,6 +43,27 @@ describe('search query', () => {
     expect(searchQuery('Hello WOR')).toBe("'hello' & 'wor':*");
   });
 
+  it('keeps words with combining marks whole and normalises accents', () => {
+    expect(searchQuery('नमस्ते')).toBe("'नमस्ते':*");
+    expect(searchQuery('cafe\u0301')).toBe("'caf\u00e9':*");
+  });
+
+  it.each([
+    ['m² µm', "'m²' & 'µm':*"],
+    ['時々、〇', "'時々' & '〇':*"],
+    ['1\uFE0F\u20E3 love', "'1' & 'love':*"],
+    ['ΟΔΟΣ', "'οδοσ':*"],
+    ['a\uD800b', "'a' & 'b':*"],
+  ])('splits %j as the database does', (input, query) => {
+    expect(searchQuery(input)).toBe(query);
+  });
+
+  it('never cuts a character in two', () => {
+    const query = searchQuery(`a${'𝔸'.repeat(80)}`) ?? '';
+    expect(query).not.toMatch(/\p{Surrogate}/u);
+    expect(Array.from(query)).toHaveLength(64 + 4);
+  });
+
   it('is null without any word', () => {
     expect(searchQuery(" & | ! :* ' ")).toBeNull();
   });
@@ -52,7 +73,7 @@ describe('search query', () => {
       fc.property(fc.string({ unit: 'binary' }), (input) => {
         const query = searchQuery(input);
         if (query !== null)
-          expect(query).toMatch(/^'[\p{L}\p{N}]+'(:\*|( & '[\p{L}\p{N}]+')*:\*)$/u);
+          expect(query).toMatch(/^'[^\s'\\&|!:*()<>]+'( & '[^\s'\\&|!:*()<>]+')*:\*$/u);
       }),
       { numRuns: 500 },
     );

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import type { Message } from '@messenger/shared/schemas/entities';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createOutbox, type OutboxEntry } from '../../../entities/outbox';
 import { openLocalDb } from '../../../shared/idb/database';
 import { draftProblem, retried, toEntry } from './compose';
@@ -75,6 +75,36 @@ describe('outbox', () => {
     expect(t.retries).toEqual([3000]);
     await t.flush();
     expect(ids[0]).toBe(ids[2]);
+    expect(t.outbox.store.get()).toEqual([]);
+  });
+
+  it('does not let an unanswered send hold up another chat', async () => {
+    const delivered: string[] = [];
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const t = await setup({
+      send: async (entry) => {
+        if (entry.text === 'stuck') await held;
+        delivered.push(entry.text ?? '');
+        return {} as Message;
+      },
+    });
+    await t.add('stuck', 1);
+    await t.add('free', 2);
+    const runs = [t.flush()];
+    await vi.waitFor(() => {
+      expect(delivered).toEqual(['free']);
+    });
+    // Written while the other chat is still waiting for its answer.
+    await t.add('after stuck', 1);
+    await t.add('free too', 2);
+    runs.push(t.flush());
+    await vi.waitFor(() => {
+      expect(delivered).toEqual(['free', 'free too']);
+    });
+    release();
+    await Promise.all(runs);
+    expect(delivered).toEqual(['free', 'free too', 'stuck', 'after stuck']);
     expect(t.outbox.store.get()).toEqual([]);
   });
 

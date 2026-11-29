@@ -7,6 +7,7 @@ import { publicEnvSchema } from '../../../../apps/web/src/config/env.public.sche
 import { envSchema as webSchema } from '../../../../apps/web/src/config/env.schema';
 import { envSchema as workerSchema } from '../../../../apps/worker/src/config/env.schema';
 import { envSchema as seedSchema } from '../../../seed/src/config/env.schema';
+import { envSchema as e2eSchema } from '../../../../tests/e2e/src/config/env.schema';
 import { envSchema as stackSchema } from '../../../../tests/stack/src/config/env.schema';
 import { envSchema as stubSchema } from '../../../../services/push-stub/src/config/env.schema';
 import { envSchema as loadSchema } from '../../../load/src/config/env.schema';
@@ -25,6 +26,7 @@ const apps: readonly (readonly [string, z.ZodObject])[] = [
   ['perf', perfSchema],
   ['seed', seedSchema],
   ['stack tests', stackSchema],
+  ['e2e tests', e2eSchema],
 ];
 
 const example = parseDotenv(readRepoFile('.env.example'));

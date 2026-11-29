@@ -11,6 +11,7 @@ let stack: Stack;
 let site: WebServer;
 let inner: WebServer;
 let flaky = 0;
+let broken = 0;
 
 beforeAll(async () => {
   const port = await freePort();
@@ -57,6 +58,10 @@ beforeAll(async () => {
         response.writeHead(500);
         response.end();
       } else html(response, '<title>third time</title>');
+    } else if (path === '/broken') {
+      broken += 1;
+      response.writeHead(500);
+      response.end();
     } else if (path === '/image') {
       response.writeHead(200, { 'content-type': 'image/png' });
       response.end('<title>not html</title>');
@@ -105,6 +110,13 @@ describe('link previews', () => {
   it('retries a failing site and writes the preview once', async () => {
     expect(await previewOf(site.url('/flaky'))).toMatchObject({ title: 'third time' });
     expect(flaky).toBe(3);
+  });
+
+  it('retries a site that stays broken, then ends without a failed job', async () => {
+    expect(await previewOf(site.url('/broken'))).toBeNull();
+    expect(broken).toBe(3);
+    const where = { type: 'linkPreview', status: 'failed' };
+    expect(await stack.db.outboxJob.count({ where })).toBe(0);
   });
 
   it.each(['/slow', '/huge', '/loop', '/image'])(

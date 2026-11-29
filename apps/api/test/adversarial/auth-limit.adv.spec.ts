@@ -55,9 +55,14 @@ describe('login limit', () => {
     const botnet = await burst(30, (n) =>
       attempt(user.email, 'guess guess', n, `127.0.0.${60 + n}`),
     );
-    expect(count(botnet, 401)).toBe(limit('LIMIT_LOGIN_ACCOUNT_MAX'));
-    // A fresh stranger address is refused, the owner's known address is not.
-    expectError(await attempt(user.email, PASSWORD, 0, '127.0.0.99'), 429);
+    // The shared budget, then one attempt for every further address.
+    expect(count(botnet, 401)).toBe(30);
+    const again = await burst(30, (n) =>
+      attempt(user.email, 'guess again', n, `127.0.0.${60 + n}`),
+    );
+    expect(count(again, 401)).toBe(0);
+    // The owner gets in from a new address and from the known one.
+    expect((await attempt(user.email, PASSWORD, 0, '127.0.0.99')).status).toBe(200);
     expect((await attempt(user.email, PASSWORD, 1, home)).status).toBe(200);
   });
 

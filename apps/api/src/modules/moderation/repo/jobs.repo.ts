@@ -2,14 +2,19 @@ import type { JobList } from '@messenger/shared/schemas/api/operations';
 import { apiError } from '../../../common/api-error';
 import type { Deps } from '../../core/deps';
 
+const PAGE = 100;
+
 /** Jobs that used up their attempts. Payloads are never shown: they can hold secrets. */
-export const failedJobs = async ({ db }: Deps): Promise<JobList> => {
-  const jobs = await db.outboxJob.findMany({
-    where: { status: 'failed' },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 200,
+export const failedJobs = async ({ db }: Deps, before?: number): Promise<JobList> => {
+  const found = await db.outboxJob.findMany({
+    where: { status: 'failed', ...(before ? { id: { lt: before } } : {}) },
+    orderBy: { id: 'desc' },
+    take: PAGE + 1,
   });
+  const jobs = found.slice(0, PAGE);
+  const last = jobs.at(-1);
   return {
+    nextBefore: found.length > PAGE && last ? Number(last.id) : null,
     jobs: jobs.map((job) => ({
       id: Number(job.id),
       type: job.type,

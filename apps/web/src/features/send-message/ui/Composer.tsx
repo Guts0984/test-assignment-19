@@ -1,24 +1,56 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { useOutbox } from '../../../entities/outbox';
 import { useRealtime } from '../../../entities/presence';
 import { publicEnv } from '../../../config/env.public';
 import { Button, FormError, inputClass } from '../../../shared/ui/controls';
 import { fileSize } from '../../../shared/lib/format';
 import { draftProblem, toEntry } from '../model/compose';
+import { completeMention, typedMention } from '../model/mention';
+import { Mentions } from './Mentions';
 
 export interface ComposerProps {
   readonly chatId: number;
   readonly reply: { readonly seq: number; readonly preview: string } | null;
   readonly onCancelReply: () => void;
+  /** Group chats offer member names after `@`. */
+  readonly group: boolean;
 }
 
-export const Composer = ({ chatId, reply, onCancelReply }: ComposerProps) => {
+export const Composer = ({ chatId, reply, onCancelReply, group }: ComposerProps) => {
   const { outbox, flush } = useOutbox();
   const { typing } = useRealtime();
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const mention = group ? typedMention(text) : null;
+
+  const write = (value: string) => {
+    setText(value);
+    void outbox.saveDraft(chatId, value);
+  };
+  useEffect(() => {
+    let current = true;
+    void outbox.draft(chatId).then((draft) => {
+      if (current) setText((typed) => typed || draft);
+    });
+    return () => {
+      current = false;
+    };
+  }, [chatId, outbox]);
+  // Ready to type on opening a chat and on choosing Reply. Not on touch screens, where
+  // focus would raise the keyboard over what is being read.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) field.current?.focus();
+  }, [chatId, reply?.seq]);
+  const paste = (event: ClipboardEvent) => {
+    const pasted = Array.from(event.clipboardData.files);
+    // Copied cells and documents come with a picture of themselves: the text is meant.
+    if (pasted.length === 0 || event.clipboardData.types.includes('text/plain')) return;
+    event.preventDefault();
+    setFiles((all) => [...all, ...pasted]);
+  };
 
   const submit = async (event?: { preventDefault: () => void }) => {
     event?.preventDefault();
@@ -29,7 +61,7 @@ export const Composer = ({ chatId, reply, onCancelReply }: ComposerProps) => {
     });
     setProblem(found);
     if (found) return;
-    setText('');
+    write('');
     setFiles([]);
     onCancelReply();
     // Stored on the device first; sending happens from there.
@@ -37,6 +69,10 @@ export const Composer = ({ chatId, reply, onCancelReply }: ComposerProps) => {
     flush();
   };
   const keys = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && reply && !event.nativeEvent.isComposing) {
+      onCancelReply();
+      return;
+    }
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     void submit();
@@ -76,6 +112,16 @@ export const Composer = ({ chatId, reply, onCancelReply }: ComposerProps) => {
         </ul>
       )}
       <FormError message={problem} />
+      {mention !== null && (
+        <Mentions
+          chatId={chatId}
+          typed={mention}
+          onChoose={(name) => {
+            write(completeMention(text, name));
+            field.current?.focus();
+          }}
+        />
+      )}
       <div className="flex items-end gap-1">
         <input
           ref={picker}
@@ -92,6 +138,8 @@ export const Composer = ({ chatId, reply, onCancelReply }: ComposerProps) => {
           📎
         </Button>
         <textarea
+          ref={field}
+          onPaste={paste}
           aria-label="Message"
           placeholder="Message"
           rows={Math.min(5, text.split('\n').length)}
@@ -99,7 +147,7 @@ export const Composer = ({ chatId, reply, onCancelReply }: ComposerProps) => {
           value={text}
           onKeyDown={keys}
           onChange={(event) => {
-            setText(event.target.value);
+            write(event.target.value);
             if (event.target.value) typing(chatId);
           }}
         />

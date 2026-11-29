@@ -1,6 +1,7 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
+  operationsJobs,
   operationsRetry,
-  useOperationsJobs,
 } from '../../../shared/api/generated/operations/operations';
 import { errorText } from '../../../shared/lib/form-errors';
 import { fullTime } from '../../../shared/lib/format';
@@ -8,16 +9,21 @@ import { useAction } from '../../../shared/lib/use-action';
 import { Button, FormError } from '../../../shared/ui/controls';
 
 export const Jobs = () => {
-  const jobs = useOperationsJobs({ query: { refetchInterval: 5000 } });
+  const jobs = useInfiniteQuery({
+    queryKey: ['failed-jobs'],
+    queryFn: ({ pageParam }) => operationsJobs(pageParam ? { before: pageParam } : {}),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.nextBefore ?? undefined,
+    refetchInterval: 5000,
+  });
+  const failed = jobs.data?.pages.flatMap((page) => page.jobs);
   const action = useAction(() => jobs.refetch());
   return (
     <section data-testid="jobs" className="flex flex-col gap-2">
       <h2 className="font-semibold">Failed background tasks</h2>
       <FormError message={jobs.isError ? errorText(jobs.error) : action.problem} />
-      {jobs.data?.jobs.length === 0 && (
-        <p className="text-sm text-slate-500">Nothing has failed.</p>
-      )}
-      {jobs.data?.jobs.map((job) => (
+      {failed?.length === 0 && <p className="text-sm text-slate-500">Nothing has failed.</p>}
+      {failed?.map((job) => (
         <div
           key={job.id}
           data-testid="failed-job"
@@ -36,6 +42,11 @@ export const Jobs = () => {
           </Button>
         </div>
       ))}
+      {jobs.hasNextPage && (
+        <Button variant="ghost" onClick={() => void jobs.fetchNextPage()}>
+          Older failures
+        </Button>
+      )}
     </section>
   );
 };

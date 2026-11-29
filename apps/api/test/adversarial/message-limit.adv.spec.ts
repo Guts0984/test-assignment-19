@@ -32,6 +32,18 @@ describe('20 messages per 10 s per user and chat', () => {
     await assertInvariants(stack(), { replay: false });
   });
 
+  it('cannot be passed by racing one client id with different bodies', async () => {
+    await stack().clock.freeze(new Date('2026-11-01T00:00:00Z'));
+    const [a, b] = await duo();
+    const chatId = await createGroup(a, [b]);
+    for (let round = 0; round < 60; round += 1) {
+      const clientMsgId = crypto.randomUUID();
+      await burst(4, (n) => sendRaw(onCopy(a, n), chatId, { clientMsgId, text: `${round}:${n}` }));
+    }
+    expect(await stack().db.message.count({ where: { chatId } })).toBe(20);
+    await stack().clock.reset();
+  });
+
   it('frees a slot exactly ten seconds after it was used', async () => {
     await stack().clock.freeze(new Date('2026-11-01T00:00:00Z'));
     const [a, b] = await duo();

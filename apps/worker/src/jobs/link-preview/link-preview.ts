@@ -6,19 +6,24 @@ import { fetchPage } from './fetch';
 
 /** Adds a preview of the first link, only to the version of the message that has it. */
 export const linkPreview: Handler<'linkPreview'> = {
-  run: async (deps, { chatId, seq, version }) => {
+  run: async (deps, { chatId, seq, version }, { lastAttempt }) => {
     const { db, env, clock } = deps;
     const message = await db.message.findUnique({ where: { chatId_seq: { chatId, seq } } });
     const current = message?.version === version && message.state !== 'deleted';
     const url = current ? firstUrl(message.text ?? '') : null;
     if (!message || !url || message.linkPreview !== null) return done;
+    // An unreachable page is retried, but a link that stays dead is the sender's, not a
+    // failed job: anyone could fill the moderator's list with them.
     const page = await fetchPage(url, {
       timeoutMs: env.LINK_PREVIEW_TIMEOUT_MS,
       maxBytes: env.LINK_PREVIEW_MAX_BYTES,
       maxRedirects: env.LINK_PREVIEW_MAX_REDIRECTS,
       allowed: env.LINK_PREVIEW_TEST_ALLOW_HOSTS,
+    }).catch((error: unknown) => {
+      if (lastAttempt) return null;
+      throw error;
     });
-    const preview = page.kind === 'html' ? parsePreview(page.html, url) : null;
+    const preview = page?.kind === 'html' ? parsePreview(page.html, url) : null;
     if (!preview) return done;
     const now = await clock.now();
     const written = await db.$transaction(async (tx) => {

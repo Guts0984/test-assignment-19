@@ -8,6 +8,7 @@ export interface ChatSummary {
   readonly title: string;
   readonly type: 'direct' | 'group';
   readonly peerId: number | null;
+  readonly photoFileId: number | null;
   readonly last: Message | null;
   readonly unread: number;
   readonly muted: boolean;
@@ -38,6 +39,7 @@ export const chatSummaries = (state: DeviceState, now: number): readonly ChatSum
           title: chatTitle(slot),
           type: slot.chat.type,
           peerId: slot.chat.peer?.userId ?? null,
+          photoFileId: slot.chat.photoFileId,
           last: visibleMessages(state, chatId).at(-1) ?? null,
           unread: chatUnread(state, chatId),
           muted: slotMuted(slot, now),

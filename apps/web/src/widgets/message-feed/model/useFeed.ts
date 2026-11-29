@@ -8,9 +8,9 @@ import { messagesHistory } from '../../../shared/api/generated/messages/messages
 import { firstParam, MAX_PAGES, newerParam, olderParam, PAGE_SIZE, type PageParam } from './pages';
 
 /** History pages from the server, kept live by the replica. */
-export const useFeed = (chatId: number, jumpTo: number | undefined) => {
+export const useFeed = (chatId: number, jumpTo: number | undefined, visit: number) => {
   const replica = useReplica();
-  const { state } = useSnapshot();
+  const { state, outside } = useSnapshot();
   const slot = state.chats[chatId];
   const period = slot?.self?.joinedSeq;
   const query = useInfiniteQuery<
@@ -20,7 +20,8 @@ export const useFeed = (chatId: number, jumpTo: number | undefined) => {
     unknown[],
     PageParam
   >({
-    queryKey: ['history', chatId, jumpTo ?? 'end', period],
+    // Asking for the same place again starts from its page: it may have been let go.
+    queryKey: ['history', chatId, jumpTo ?? 'end', visit, period],
     queryFn: async ({ pageParam }) =>
       historySchema.parse(await messagesHistory(chatId, { ...pageParam, limit: PAGE_SIZE })),
     initialPageParam: firstParam(jumpTo),
@@ -29,6 +30,8 @@ export const useFeed = (chatId: number, jumpTo: number | undefined) => {
     maxPages: MAX_PAGES,
     staleTime: 0,
     gcTime: 0,
+    // Opened offline, the older history becomes available with the connection.
+    refetchOnReconnect: true,
   });
   const pages = query.data?.pages;
   const atEnd = pages !== undefined && !pages.at(-1)?.hasMoreAfter;
@@ -41,8 +44,8 @@ export const useFeed = (chatId: number, jumpTo: number | undefined) => {
 
   const messages = useMemo(() => {
     const loaded: Message[] = pages?.flatMap((page) => page.messages) ?? [];
-    return mergeFeed({ pages: loaded, slot, atEnd });
-  }, [pages, slot, atEnd]);
+    return mergeFeed({ pages: loaded, slot, atEnd, outside });
+  }, [pages, slot, atEnd, outside]);
   const myReactions = useMemo(() => {
     const mine = new Map<number, string | null>();
     for (const page of pages ?? []) {

@@ -17,7 +17,10 @@ export const sequenceChanges = async (tx: Tx): Promise<number> => {
 };
 
 /**
- * A chat's changes in a position range. The row comparisons bind the range to the
+ * A chat's changes in a position range, from a little before the join: a change made
+ * just before it can commit after the new member's snapshot, and would be lost. Pages
+ * hold current state filtered by history, so nothing earlier is revealed.
+ * The row comparisons bind the range to the
  * `(chat_id, pos)` index: with plain `pos` comparisons the generic plan of a prepared
  * statement walked the whole feed once per chat (180 ms instead of 3 ms).
  */
@@ -25,7 +28,7 @@ const ofChat = (after: number, head: number) => Prisma.sql`
   c.chat_id = m.chat_id AND c.user_id IS NULL
   AND (c.chat_id, c.pos) > (m.chat_id, ${after}::bigint)
   AND (c.chat_id, c.pos) <= (m.chat_id, ${head}::bigint)
-  AND c.created_at >= m.joined_at`;
+  AND c.created_at >= m.joined_at - interval '1 minute'`;
 
 /** The changes addressed to one user, bound to `(user_id, pos)` for the same reason. */
 const ofUser = (userId: bigint, after: number, head: number) => Prisma.sql`

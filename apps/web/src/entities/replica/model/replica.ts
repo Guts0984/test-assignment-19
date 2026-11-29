@@ -4,13 +4,15 @@ import { extendWindow } from '@messenger/shared/sync/merge';
 import { emptyState, type DeviceState } from '@messenger/shared/sync/state';
 import { createStore, type Store } from '../../../shared/lib/store';
 import type { LocalDb } from '../../../shared/idb/database';
-import { step } from './apply';
+import { outsideUpdates, step, type Outside } from './apply';
 import { loadState, persist, persistWindow, replaceState } from './storage';
 
 export interface Snapshot {
   /** False until the stored replica or a first snapshot is loaded. */
   readonly ready: boolean;
   readonly state: DeviceState;
+  /** Changes to messages older than the device keeps, since it started. */
+  readonly outside: Outside;
 }
 
 export interface Replica {
@@ -31,7 +33,11 @@ export interface Replica {
 }
 
 export const createReplica = (db: LocalDb, userId: number): Replica => {
-  const store = createStore<Snapshot>({ ready: false, state: emptyState(userId) });
+  const store = createStore<Snapshot>({
+    ready: false,
+    state: emptyState(userId),
+    outside: {},
+  });
   let tail: Promise<unknown> = Promise.resolve();
   /** Writes happen one at a time, in the order they were asked for. */
   const queue = <T>(task: () => Promise<T>): Promise<T> => {
@@ -41,9 +47,13 @@ export const createReplica = (db: LocalDb, userId: number): Replica => {
   };
   const commit = async (changes: readonly Change[], cursor?: number) => {
     await persist(db, userId, changes, cursor);
-    store.set(({ ready, state }) => {
+    store.set(({ ready, state, outside }) => {
       const next = step(state, changes);
-      return { ready, state: { ...next, cursor: Math.max(next.cursor, cursor ?? 0) } };
+      return {
+        ready,
+        state: { ...next, cursor: Math.max(next.cursor, cursor ?? 0) },
+        outside: outsideUpdates(outside, changes, next),
+      };
     });
   };
   return {
@@ -51,7 +61,7 @@ export const createReplica = (db: LocalDb, userId: number): Replica => {
     load: () =>
       queue(async () => {
         const stored = await loadState(db, userId);
-        if (stored) store.set({ ready: true, state: stored });
+        if (stored) store.set({ ready: true, state: stored, outside: {} });
         return stored !== null;
       }),
     apply: (changes) => queue(() => commit(changes)),
@@ -65,14 +75,14 @@ export const createReplica = (db: LocalDb, userId: number): Replica => {
       queue(async () => {
         const state = { ...step(emptyState(userId), changes), cursor };
         await replaceState(db, state);
-        store.set({ ready: true, state });
+        store.set({ ready: true, state, outside: {} });
       }),
     remember: (chatId, messages, reachesStart) =>
       queue(async () => {
         await commit(messages.map((message) => ({ type: 'message', message })));
         const first = reachesStart ? 1 : messages[0]?.seq;
         if (first === undefined) return;
-        store.set(({ ready, state }) => ({ ready, state: extendWindow(state, chatId, first) }));
+        store.set((all) => ({ ...all, state: extendWindow(all.state, chatId, first) }));
         await persistWindow(db, chatId, store.get().state.chats[chatId]?.windowStart ?? null);
       }),
   };

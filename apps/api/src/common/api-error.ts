@@ -22,6 +22,11 @@ export const errorBody = (code: ErrorCode, details: ErrorDetails = {}): ErrorBod
 export const apiError = (code: ErrorCode, details: ErrorDetails = {}): HttpException =>
   new HttpException(errorBody(code, details), ERRORS[code][0]);
 
+/** Whether a caught value is this application error. */
+export const isApiError = (error: unknown, code: ErrorCode): boolean =>
+  error instanceof HttpException &&
+  (error.getResponse() as Partial<ErrorBody>).error?.code === code;
+
 /** Turns a failed domain result into the matching error. */
 export const unwrap = <T>(result: Result<T, ErrorCode>): T => {
   if (!result.ok) throw apiError(result.error);

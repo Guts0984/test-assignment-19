@@ -20,7 +20,12 @@ import type {
   UseQueryResult,
 } from '@tanstack/react-query';
 
-import type { ErrorResponseDto, JobListDtoOutput, LoadSummaryDtoOutput } from '.././model';
+import type {
+  ErrorResponseDto,
+  JobListDtoOutput,
+  LoadSummaryDtoOutput,
+  OperationsJobsParams,
+} from '.././model';
 
 import { apiFetch } from '../../fetcher';
 
@@ -30,34 +35,52 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
-export const getOperationsJobsUrl = () => {
-  return `/api/moderation/jobs`;
+export const getOperationsJobsUrl = (params?: OperationsJobsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/moderation/jobs?${stringifiedParams}`
+    : `/api/moderation/jobs`;
 };
 
-export const operationsJobs = async (options?: RequestInit): Promise<JobListDtoOutput> => {
-  return apiFetch<JobListDtoOutput>(getOperationsJobsUrl(), {
+export const operationsJobs = async (
+  params?: OperationsJobsParams,
+  options?: RequestInit,
+): Promise<JobListDtoOutput> => {
+  return apiFetch<JobListDtoOutput>(getOperationsJobsUrl(params), {
     ...options,
     method: 'GET',
   });
 };
 
-export const getOperationsJobsQueryKey = () => {
-  return [`/api/moderation/jobs`] as const;
+export const getOperationsJobsQueryKey = (params?: OperationsJobsParams) => {
+  return [`/api/moderation/jobs`, ...(params ? [params] : [])] as const;
 };
 
 export const getOperationsJobsQueryOptions = <
   TData = Awaited<ReturnType<typeof operationsJobs>>,
   TError = ErrorResponseDto,
->(options?: {
-  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof operationsJobs>>, TError, TData>>;
-  request?: SecondParameter<typeof apiFetch>;
-}) => {
+>(
+  params?: OperationsJobsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof operationsJobs>>, TError, TData>>;
+    request?: SecondParameter<typeof apiFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getOperationsJobsQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getOperationsJobsQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof operationsJobs>>> = ({ signal }) =>
-    operationsJobs({ signal, ...requestOptions });
+    operationsJobs(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof operationsJobs>>,
@@ -73,6 +96,7 @@ export function useOperationsJobs<
   TData = Awaited<ReturnType<typeof operationsJobs>>,
   TError = ErrorResponseDto,
 >(
+  params: undefined | OperationsJobsParams,
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof operationsJobs>>, TError, TData>> &
       Pick<
@@ -91,6 +115,7 @@ export function useOperationsJobs<
   TData = Awaited<ReturnType<typeof operationsJobs>>,
   TError = ErrorResponseDto,
 >(
+  params?: OperationsJobsParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof operationsJobs>>, TError, TData>> &
       Pick<
@@ -109,6 +134,7 @@ export function useOperationsJobs<
   TData = Awaited<ReturnType<typeof operationsJobs>>,
   TError = ErrorResponseDto,
 >(
+  params?: OperationsJobsParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof operationsJobs>>, TError, TData>>;
     request?: SecondParameter<typeof apiFetch>;
@@ -120,13 +146,14 @@ export function useOperationsJobs<
   TData = Awaited<ReturnType<typeof operationsJobs>>,
   TError = ErrorResponseDto,
 >(
+  params?: OperationsJobsParams,
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof operationsJobs>>, TError, TData>>;
     request?: SecondParameter<typeof apiFetch>;
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-  const queryOptions = getOperationsJobsQueryOptions(options);
+  const queryOptions = getOperationsJobsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, TData, TError>;

@@ -2,9 +2,21 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { cx } from '../lib/classes';
 import { Button } from './controls';
 
-export const Avatar = ({ name, online }: { readonly name: string; readonly online?: boolean }) => (
+export const Avatar = ({
+  name,
+  online,
+  photo,
+}: {
+  readonly name: string;
+  readonly online?: boolean;
+  readonly photo?: string | undefined;
+}) => (
   <span className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-semibold text-sky-800 dark:bg-sky-900 dark:text-sky-100">
-    {Array.from(name)[0]?.toUpperCase() ?? '?'}
+    {photo ? (
+      <img src={photo} alt="" className="size-10 rounded-full object-cover" />
+    ) : (
+      (Array.from(name)[0]?.toUpperCase() ?? '?')
+    )}
     {online && (
       <span
         title="online"
@@ -44,8 +56,15 @@ export const Dialog = ({
   readonly children: ReactNode;
 }) => {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<Element | null>(null);
   useEffect(() => {
+    opener.current ??= document.activeElement;
     if (!ref.current?.open) ref.current?.showModal();
+    // Closing gives the keyboard back to whatever opened the dialog.
+    return () => {
+      const from = opener.current;
+      if (from instanceof HTMLElement && from.isConnected) from.focus();
+    };
   }, []);
   return (
     <dialog

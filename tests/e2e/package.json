@@ -1,0 +1,18 @@
+{
+  "name": "@messenger/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@messenger/db": "workspace:*",
+    "@messenger/shared": "workspace:*",
+    "@node-rs/argon2": "2.2.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

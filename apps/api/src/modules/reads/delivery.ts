@@ -2,6 +2,9 @@ import { recordChanges } from '@messenger/db/changes';
 import { requireMember } from '../core/access';
 import { transaction, type Deps, type Tx } from '../core/deps';
 
+/** The slowest delivery still counted as one to a connected device. */
+const LIVE_DELIVERY_MAX_MS = 30_000;
+
 /**
  * Keeps the two best (seq, user) pairs of different users. Returns the row when it
  * changed. The sender's own devices therefore never mark a message delivered.
@@ -45,9 +48,10 @@ export const markDelivered = async (
       const message = await tx.message.findUnique({ where });
       if (message) {
         const latencyMs = Math.max(0, now.getTime() - message.createdAt.getTime());
-        await tx.deliverySample.create({
-          data: { sampledAt: now, latencyMs: Math.min(latencyMs, 2_000_000_000) },
-        });
+        // A later acknowledgement measures how long the recipient was away.
+        if (latencyMs <= LIVE_DELIVERY_MAX_MS) {
+          await tx.deliverySample.create({ data: { sampledAt: now, latencyMs } });
+        }
       }
     }
     return row;

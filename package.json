@@ -20,7 +20,9 @@
     "test:stack": "pnpm --filter @messenger/stack test:stack",
     "load": "pnpm build:libs && node --env-file=.env scripts/load/dist/main.js",
     "perf": "pnpm build:libs && pnpm --filter @messenger/perf build && node --env-file=.env scripts/perf/dist/main.js",
-    "verify:state": "pnpm build:libs && pnpm --filter @messenger/perf build && node --env-file=.env scripts/perf/dist/main.js verify-state"
+    "verify:state": "pnpm build:libs && pnpm --filter @messenger/perf build && node --env-file=.env scripts/perf/dist/main.js verify-state",
+    "test:e2e": "pnpm --filter @messenger/e2e test:e2e",
+    "mutation": "node --experimental-strip-types scripts/verify/src/mutation/run.mts"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

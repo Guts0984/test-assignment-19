@@ -4,7 +4,7 @@ import { quoteText, sentStatus } from '../../../entities/message';
 import { useOutboxEntries } from '../../../entities/outbox';
 import { useSnapshot } from '../../../entities/replica';
 import { errorText } from '../../../shared/lib/form-errors';
-import { navigate } from '../../../shared/lib/location';
+import { navigate, useVisit } from '../../../shared/lib/location';
 import { chatPath } from '../../../shared/lib/routes';
 import { Button, FormError } from '../../../shared/ui/controls';
 import { Spinner } from '../../../shared/ui/surfaces';
@@ -30,14 +30,16 @@ export interface MessageFeedProps {
  * edges, and the row being read stays put when older ones arrive above it.
  */
 export const MessageFeed = ({ chatId, jumpTo, menu, onReact, onSeen }: MessageFeedProps) => {
-  const { state } = useSnapshot();
+  const { state, outside } = useSnapshot();
   const slot = state.chats[chatId];
-  const { query, messages, myReactions, atEnd } = useFeed(chatId, jumpTo);
+  const visit = useVisit();
+  const { query, messages, myReactions, atEnd } = useFeed(chatId, jumpTo, visit);
   const pending = useOutboxEntries().filter((e) => e.chatId === chatId).length;
   const scroller = useRef<HTMLDivElement>(null);
   const anchor = useRef<Anchor | null>(null);
   const stick = useRef(jumpTo === undefined);
-  const jumped = useRef<number | null>(null);
+  /** The navigation already acted on. */
+  const arrived = useRef<string | null>(null);
   const [away, setAway] = useState(false);
 
   const virtualizer = useVirtualizer({
@@ -51,17 +53,35 @@ export const MessageFeed = ({ chatId, jumpTo, menu, onReact, onSeen }: MessageFe
   const lastSeq = messages.at(-1)?.seq ?? 0;
   const firstSeq = messages[0]?.seq ?? 0;
 
+  const seen = useCallback(() => {
+    if (atEnd && stick.current && document.visibilityState === 'visible' && lastSeq > 0) {
+      onSeen(lastSeq);
+    }
+  }, [atEnd, lastSeq, onSeen]);
+
   // Rows arrived above or below: keep the anchored row, or follow the end.
   useLayoutEffect(() => {
     const element = scroller.current;
     if (!element || messages.length === 0) return;
-    if (jumpTo !== undefined && jumped.current !== jumpTo) {
-      const index = messages.findIndex((m) => m.seq >= jumpTo);
-      if (index >= 0) {
-        jumped.current = jumpTo;
-        virtualizer.scrollToIndex(index, { align: 'center' });
+    // Offline a jump goes to the nearest message held, and on once its page arrives.
+    const source = query.data ? 'page' : 'held';
+    const target = jumpTo === undefined ? `end:${visit}` : `${jumpTo}:${visit}:${source}`;
+    if (arrived.current !== target) {
+      // What the device holds shows first: the target's page has to be there.
+      if (jumpTo !== undefined && query.isPending) return;
+      arrived.current = target;
+      anchor.current = null;
+      stick.current = jumpTo === undefined;
+      if (jumpTo !== undefined) {
+        const index = messages.findIndex((m) => m.seq >= jumpTo);
+        virtualizer.scrollToIndex(index >= 0 ? index : messages.length - 1, { align: 'center' });
+        // Everything fits on the screen: there will be no scrolling to notice the end by.
+        if (atEnd && element.scrollHeight <= element.clientHeight) {
+          stick.current = true;
+          seen();
+        }
+        return;
       }
-      return;
     }
     if (stick.current && atEnd) {
       virtualizer.scrollToIndex(messages.length - 1, { align: 'end' });
@@ -73,13 +93,8 @@ export const MessageFeed = ({ chatId, jumpTo, menu, onReact, onSeen }: MessageFe
     const index = messages.findIndex((m) => m.seq === kept.seq);
     const start = index >= 0 ? virtualizer.getOffsetForIndex(index, 'start')?.[0] : undefined;
     if (start !== undefined) element.scrollTop = anchoredScroll(kept, start);
-  }, [firstSeq, lastSeq, pending, atEnd, jumpTo, messages.length === 0]);
+  }, [firstSeq, lastSeq, pending, atEnd, jumpTo, visit, query.isPending, messages.length === 0]);
 
-  const seen = useCallback(() => {
-    if (atEnd && stick.current && document.visibilityState === 'visible' && lastSeq > 0) {
-      onSeen(lastSeq);
-    }
-  }, [atEnd, lastSeq, onSeen]);
   useEffect(() => {
     seen();
     document.addEventListener('visibilitychange', seen);
@@ -106,12 +121,17 @@ export const MessageFeed = ({ chatId, jumpTo, menu, onReact, onSeen }: MessageFe
     stick.current = true;
     anchor.current = null;
     setAway(false);
-    if (jumpTo !== undefined) navigate(chatPath(chatId), { replace: true });
+    // After long reading the newest page is no longer loaded: it is asked for again.
+    if (jumpTo !== undefined || !atEnd) navigate(chatPath(chatId), { replace: true });
     else virtualizer.scrollToIndex(messages.length - 1, { align: 'end' });
   };
 
-  const held = new Map(messages.map((m) => [m.seq, m]));
-  for (const message of Object.values(slot?.messages ?? {})) held.set(message.seq, message);
+  // For quotes: the newest version known of each message, on screen or not.
+  const held = new Map(Object.values(slot?.messages ?? {}).map((m) => [m.seq, m]));
+  for (const m of Object.values(outside)) {
+    if (m.chatId === chatId && m.rev > (held.get(m.seq)?.rev ?? 0)) held.set(m.seq, m);
+  }
+  for (const m of messages) held.set(m.seq, m);
   const group = slot?.chat?.type === 'group';
 
   return (

@@ -1,9 +1,10 @@
 import {
   jobListSchema,
   jobParamSchema,
+  jobQuerySchema,
   loadSummarySchema,
 } from '@messenger/shared/schemas/api/operations';
-import { Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import { ModeratorOnly } from '../../common/auth';
@@ -13,6 +14,7 @@ import { failedJobs, retryJob } from './repo/jobs.repo';
 
 class JobListDto extends createZodDto(jobListSchema) {}
 class JobParamDto extends createZodDto(jobParamSchema) {}
+class JobQueryDto extends createZodDto(jobQuerySchema) {}
 class LoadSummaryDto extends createZodDto(loadSummarySchema) {}
 
 @ApiTags('operations')
@@ -23,8 +25,8 @@ export class OperationsController {
 
   @Get('jobs')
   @ZodResponse({ status: 200, type: JobListDto })
-  jobs() {
-    return failedJobs(this.deps);
+  jobs(@Query() { before }: JobQueryDto) {
+    return failedJobs(this.deps, before);
   }
 
   @Post('jobs/:jobId/retry')

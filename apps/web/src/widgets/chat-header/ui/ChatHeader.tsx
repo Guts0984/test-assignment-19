@@ -4,7 +4,7 @@ import { typingText, useTypists, useWatchedPresence } from '../../../entities/pr
 import { useSnapshot } from '../../../entities/replica';
 import { chatsMute, chatsUnmute } from '../../../shared/api/generated/chats/chats';
 import { errorText } from '../../../shared/lib/form-errors';
-import { fullTime } from '../../../shared/lib/format';
+import { fullTime, memberCountText } from '../../../shared/lib/format';
 import { chatPath, searchPath } from '../../../shared/lib/routes';
 import { navigate } from '../../../shared/lib/location';
 import { Button, FormError } from '../../../shared/ui/controls';
@@ -70,7 +70,7 @@ export const ChatHeader = ({ chatId }: { readonly chatId: number }) => {
           ? `last seen ${fullTime(status.lastSeenAt)}`
           : ''
       : slot?.chat
-        ? `${slot.chat.memberCount} members`
+        ? memberCountText(slot.chat.memberCount)
         : '');
   const muted = slot ? slotMuted(slot, now) : false;
   return (

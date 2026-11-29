@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileSize, shortTime } from './format';
+import { fileSize, memberCountText, shortTime } from './format';
 
 const now = Date.parse('2026-06-15T12:00:00Z');
 
@@ -21,5 +21,11 @@ describe('file size', () => {
       '1.0 KB',
       '1.0 MB',
     ]);
+  });
+});
+
+describe('member count', () => {
+  it('uses the singular for one', () => {
+    expect([memberCountText(1), memberCountText(2)]).toEqual(['1 member', '2 members']);
   });
 });

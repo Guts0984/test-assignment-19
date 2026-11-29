@@ -31,30 +31,41 @@ export interface HeartbeatDeps {
   readonly intervalMs: number;
 }
 
-/**
- * Keeps presence alive, notices Redis data loss (devices are then told to sync), and
- * re-checks sessions against Postgres. Returns a function that stops it.
- */
-export const startHeartbeat = ({ server, db, store, watchers, intervalMs }: HeartbeatDeps) => {
-  let epoch: string | null = null;
+/** Runs `task` every interval, never two at once; a failure waits for the next turn. */
+const every = (intervalMs: number, task: () => Promise<void>): (() => void) => {
   let running = false;
-  const beat = async (): Promise<void> => {
-    const sockets = [...server.sockets.sockets.values()];
-    await closeEnded(db, sockets);
-    const current = await store.beat(sockets.map(connectionOf), randomUUID());
-    if (epoch !== null && current !== epoch) server.local.emit('sync', {});
-    epoch = current ?? epoch;
-    await watchers.refresh();
-  };
   const timer = setInterval(() => {
     if (running) return;
     running = true;
-    // Redis or Postgres may be away for a while; the next beat tries again.
-    void beat()
+    // Redis or Postgres may be away for a while.
+    void task()
       .catch(() => undefined)
       .finally(() => (running = false));
   }, intervalMs);
   return () => {
     clearInterval(timer);
+  };
+};
+
+/**
+ * Keeps presence alive, notices Redis data loss (devices are then told to sync),
+ * re-checks sessions against Postgres and tells watchers what changed. Each job has its
+ * own turn: presence expires after a few seconds, so writing it must never wait for
+ * the slower ones. Returns a function that stops all of them.
+ */
+export const startHeartbeat = ({ server, db, store, watchers, intervalMs }: HeartbeatDeps) => {
+  let epoch: string | null = null;
+  const connected = () => [...server.sockets.sockets.values()];
+  const stops = [
+    every(intervalMs, async () => {
+      const current = await store.beat(connected().map(connectionOf), randomUUID());
+      if (epoch !== null && current !== epoch) server.local.emit('sync', {});
+      epoch = current ?? epoch;
+    }),
+    every(intervalMs, () => closeEnded(db, connected())),
+    every(intervalMs, () => watchers.refresh()),
+  ];
+  return () => {
+    for (const stop of stops) stop();
   };
 };

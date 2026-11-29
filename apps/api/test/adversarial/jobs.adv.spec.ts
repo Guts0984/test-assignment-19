@@ -151,6 +151,29 @@ describe('INV-10c: a job out of attempts', () => {
     expectError(await admin.api.post('/api/moderation/jobs/999999/retry'), 404, 'NOT_FOUND');
   });
 
+  it('is listed whole, page by page, however many there are', async () => {
+    const admin = await moderator();
+    const at = new Date();
+    const filler = { type: 'linkPreview', payload: {}, status: 'failed', runAt: at, createdAt: at };
+    await stack().db.outboxJob.createMany({ data: Array.from({ length: 205 }, () => filler) });
+    const stored = await stack().db.outboxJob.findMany({
+      where: { status: 'failed' },
+      orderBy: { id: 'desc' },
+    });
+    const listed: number[] = [];
+    let query = '';
+    for (let page = 0; page < 10; page += 1) {
+      const reply = await admin.api.get(`/api/moderation/jobs${query}`);
+      const { jobs, nextBefore } = expectStatus<JobList>(reply, 200);
+      listed.push(...jobs.map((job) => job.id));
+      if (nextBefore === null) break;
+      query = `?before=${nextBefore}`;
+    }
+    expect(listed).toEqual(stored.map((job) => Number(job.id)));
+    expectError(await admin.api.get('/api/moderation/jobs?before=0'), 400, 'VALIDATION_FAILED');
+    await stack().db.outboxJob.deleteMany({ where: { type: 'linkPreview', status: 'failed' } });
+  });
+
   it('reports the load: messages, delivery latency and the push queue', async () => {
     const admin = await moderator();
     const [owner] = (await people(stack(), 1)) as [Device];

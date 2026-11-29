@@ -11,7 +11,10 @@ export const jobListSchema = z.object({
       createdAt: instantSchema,
     }),
   ),
+  /** Pass as `before` for the next page; null on the last one. */
+  nextBefore: idSchema.nullable(),
 });
+export const jobQuerySchema = z.strictObject({ before: idParam.optional() });
 export const jobParamSchema = z.strictObject({ jobId: idParam });
 
 const count = z.number().int().nonnegative();

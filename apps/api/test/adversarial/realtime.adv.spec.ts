@@ -239,4 +239,20 @@ describe('delivery receipts', () => {
     );
     expect(await stack().db.deliverySample.count()).toBeGreaterThan(0);
   });
+
+  it('are timed for connected recipients only, not for those who were away', async () => {
+    const [a, b] = await duo();
+    const chatId = await createGroup(a, [b]);
+    const peer = await open(b, 1);
+    const samples = () => stack().db.deliverySample.count();
+    const before = await samples();
+    await send(a, chatId, 'while away');
+    await stack().clock.advance(31_000);
+    await peer.emit('delivered', { chatId, seq: 1 });
+    expect(await samples()).toBe(before);
+    await send(a, chatId, 'while here');
+    await peer.emit('delivered', { chatId, seq: 2 });
+    expect(await samples()).toBe(before + 1);
+    await stack().clock.reset();
+  });
 });
