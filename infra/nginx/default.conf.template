@@ -3,11 +3,26 @@ map $http_upgrade $connection_upgrade {
   ''      '';
 }
 
+# Docker's DNS. A recreated container gets a new address, so names are looked up again.
+resolver 127.0.0.11 valid=5s ipv6=off;
+
 # Websocket only, so no stickiness: any copy can serve any connection.
 upstream api {
-  server api1:3000;
-  server api2:3000;
+  zone api 64k;
+  server api1:3000 resolve;
+  server api2:3000 resolve;
   keepalive 64;
+}
+
+upstream web {
+  zone web 64k;
+  server web:3000 resolve;
+  keepalive 16;
+}
+
+upstream push_stub {
+  zone push_stub 64k;
+  server push-stub:4000 resolve;
 }
 
 server {
@@ -53,14 +68,15 @@ server {
 
   # Only token issuing is public; the device page stays on the stub's own port.
   location = /push-stub/tokens {
-    proxy_pass http://push-stub:4000/tokens;
+    proxy_pass http://push_stub/tokens;
   }
 
   location /docs {
     proxy_pass http://api;
   }
 
+  # Everything else is the web application.
   location / {
-    return 404;
+    proxy_pass http://web;
   }
 }

@@ -3,18 +3,34 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "next build",
+    "dev": "next dev",
+    "start": "next start",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "client:generate": "orval --config orval.config.ts"
   },
   "dependencies": {
+    "@hookform/resolvers": "5.9.2",
     "@messenger/shared": "workspace:*",
     "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-virtual": "3.14.29",
+    "idb": "8.0.4",
+    "next": "15.5.29",
     "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.92.0",
+    "socket.io-client": "4.8.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
     "@types/react": "19.3.0",
-    "orval": "7.21.0"
+    "@types/react-dom": "19.3.0",
+    "fake-indexeddb": "6.2.8",
+    "fast-check": "4.11.0",
+    "orval": "7.21.0",
+    "postcss": "8.5.34",
+    "tailwindcss": "4.3.5"
   }
 }

@@ -13,3 +13,4 @@ onlyBuiltDependencies:
 ignoredBuiltDependencies:
   - '@scarf/scarf'
   - msgpackr-extract
+  - sharp

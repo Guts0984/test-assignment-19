@@ -91,7 +91,18 @@ describe('the stack through nginx', () => {
     );
     expect((await stub.get('/')).text).toContain(text);
     // The stub's page and control endpoint are not published through the proxy.
-    expect((await createClient({ base }).get('/push-stub/')).status).toBe(404);
+    expect((await createClient({ base }).get('/push-stub/')).text).not.toContain(text);
+  });
+
+  it('serves the web application on every page path', async () => {
+    for (const path of ['/', '/chats/1', '/search?q=hello']) {
+      const page = await createClient({ base }).get(path);
+      expect(page.status).toBe(200);
+      expect(page.text).toContain('<title>');
+      expect(page.headers['content-security-policy']).toContain("default-src 'self'");
+    }
+    const worker = await createClient({ base }).get('/sw.js');
+    expect(worker.headers['cache-control']).toBe('no-cache');
   });
 
   it('sends the registration email to the mail box', async () => {

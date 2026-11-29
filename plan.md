@@ -48,7 +48,7 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | K-15 | `apps/web`: Next.js 15 App Router, React 19 | B8 | `pnpm build`, `E:*` |
 | K-16 | Web API client generated from OpenAPI | B4, B8 | CI `client:check` (`git diff --exit-code`) |
 | K-17 | TanStack Query, React Hook Form, Tailwind | B8 | `pnpm build`, `E:forms` |
-| K-18 | IndexedDB is the device's local store | B8 | `WU:shared/lib/idb`, `E:offline-send` |
+| K-18 | IndexedDB is the device's local store | B8 | `WU:entities/replica`, `E:offline-send` |
 | K-19 | `packages/shared`: Zod schemas, chat permission rules, unread calculation, sync merge, message state transitions; used by api, worker, web | B2 | `S:permissions`, `S:unread`, `S:sync-merge`, `S:message-state`, lint rule forbidding copies |
 | K-20 | Files in a volume or MinIO | B5 | `AA:files` |
 | K-21 | Vitest; integration on real Postgres and Redis; Playwright with several contexts as devices | B1, B10 | CI jobs |
@@ -69,7 +69,7 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | U-07 | See who is online and typing; can hide "last seen" | B6, B8 | `AA:presence-typing`, `AA:last-seen`, `E:presence` |
 | U-08 | Mute a chat forever or for 8 h; mentions still arrive | B5, B7, B8 | `AA:push-rules`, `E:muted-mention` |
 | U-09 | Search messages across all own chats | B5, B8 | `AI:search`, `AA:idor`, `E:search` |
-| U-10 | Write offline: shown as "sending", sent when the network returns | B8 | `WU:features/send`, `E:offline-send` |
+| U-10 | Write offline: shown as "sending", sent when the network returns | B8 | `WU:features/send-message`, `E:offline-send` |
 | O-01 | Owner/admins change group name and photo, appoint admins, remove members, pin messages | B5, B8 | `AI:chats`, `AA:roles`, `AA:roles`, `E:group-admin` |
 | O-02 | Owner/admins delete others' messages for everyone | B5, B8 | `AA:roles`, `E:group-admin` |
 | O-03 | Owner/admins decide whether new members see earlier history | B5, B8 | `AA:history-visibility`, `E:group-admin` |
@@ -315,6 +315,13 @@ Language (A-01): only `ASSIGNMENT.md` is Russian; plan, README, docs, code, comm
 | A-68 | A push is sent only if the message is still eligible at send time; a read on another device does not cancel it. Pushes of one device and chat leave in order, at least one window apart |
 | A-69 | A message that no api copy delivered live (`emitted:` key absent) makes the worker send a sync hint |
 | A-70 | The push stub keeps shown keys and invalid tokens in an append-only file; its device page is published on a local port only, and nginx exposes just token issuing |
+| A-71 | The web app is one client-only shell on a catch-all route; screens are chosen from the History API URL, so the same cached document opens any path offline |
+| A-72 | A service worker caches the shell and the hashed build assets only; API, socket and file traffic is never cached |
+| A-73 | The web client registers a push token from the stub by itself after sign-in; browser notification permission is not involved, the stub's device page shows the pushes |
+| A-74 | A device keeps the newest 300 messages of each chat in IndexedDB; older pages are read from the API and at most 8 pages stay in memory |
+| A-75 | Browser tabs of one device share IndexedDB; Web Locks let one tab at a time refresh the session and send the outbox |
+| A-76 | `NEXT_PUBLIC_*` settings are built into the image (compose build arguments), so changing one needs `docker compose up --build` |
+| A-77 | nginx re-resolves service names every 5 s, so recreated containers are found without restarting the proxy |
 
 ## 4. Architecture
 
@@ -653,7 +660,7 @@ README sections (DL-18..26) plus demo logins are written in B11 and checked by `
 - [x] B5 chats, messages, sync, search, files
 - [x] B6 realtime and two copies
 - [x] B7 worker, push stub, mail
-- [ ] B8 web
+- [x] B8 web
 - [ ] B9 load and performance
 - [ ] B10 cross-stack and e2e
 - [ ] B11 docs, acceptance, mutation, clean checkout

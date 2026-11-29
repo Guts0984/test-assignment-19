@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createGroup, directChat, people, remove, removeMember, send } from '../attacker/chats';
 import { useSockets } from '../attacker/live';
 import { poll } from '../attacker/poll';
@@ -12,6 +12,8 @@ const stack = useStack({
   env: { PRESENCE_GRACE_MS: '300', ACCESS_TOKEN_TTL_SECONDS: '8000000' },
 });
 const open = useSockets(stack);
+// A failed test must not leave the next one with a frozen clock.
+afterEach(() => stack().clock.reset());
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** A frozen clock, so that windows open and close exactly when the test says. */
@@ -62,6 +64,11 @@ describe('grouping: one push per device and chat per five seconds', () => {
     await stack().clock.advance(1);
     await send(a, chatId, 'next window');
     await poll(async () => (await got()).length === 1, 'the first push');
+    // The worker notes when it was sent after the answer; the clock must not move before.
+    await poll(
+      async () => (await stack().db.pushBatch.count({ where: { chatId, status: 'sent' } })) === 1,
+      'the first push to be recorded',
+    );
     expect(await got()).toMatchObject([{ chatId, count: 3, text: 'team: 3 new messages' }]);
     await closeWindows();
     expect((await got()).map((p) => p.count)).toEqual([3, 1]);

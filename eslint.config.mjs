@@ -34,6 +34,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/.next/**',
       '**/coverage/**',
+      '**/next-env.d.ts',
+      '**/public/**',
       // Generated from the OpenAPI document; checked by `pnpm client:check`.
       'apps/web/src/shared/api/generated/**',
     ],
@@ -76,9 +78,21 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', noProcessEnv] },
   },
   {
+    // React handlers are one-line arrows that return nothing.
+    files: ['apps/web/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
+    },
+  },
+  {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     plugins: { boundaries },
     settings: {
+      // Without this, TypeScript imports do not resolve and nothing is checked.
+      'import/resolver': { node: { extensions: ['.ts', '.tsx', '.js'] } },
+      // Patterns are relative to the repository, wherever ESLint is started from.
+      'boundaries/root-path': import.meta.dirname,
+      'boundaries/include': ['apps/web/src/**/*'],
       'boundaries/elements': fsdLayers.map((layer) => ({
         type: layer,
         pattern:

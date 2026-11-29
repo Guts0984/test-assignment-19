@@ -1,0 +1,1 @@
+export { ChatInfoPage } from './ChatInfoPage';

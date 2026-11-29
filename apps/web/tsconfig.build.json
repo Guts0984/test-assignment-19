@@ -1,5 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "rootDir": "src/config", "outDir": "dist/config" },
-  "include": ["src/config"]
-}
