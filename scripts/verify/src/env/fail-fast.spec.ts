@@ -19,6 +19,7 @@ describe.each([
   ['apps/worker', 'PUSH_SIGNING_SECRET'],
   ['services/push-stub', 'PUSH_TOKEN_SECRET'],
   ['scripts/load', 'DATABASE_URL'],
+  ['scripts/perf', 'DATABASE_URL'],
 ])('%s startup', (dir, secret) => {
   it('succeeds with the example environment', () => {
     expect(start(dir, example)).toMatchObject({ status: 0, stderr: '' });

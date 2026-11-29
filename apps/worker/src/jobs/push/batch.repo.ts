@@ -12,13 +12,17 @@ export const closeBatch = async (db: Db, batch: PushBatch): Promise<void> => {
   });
 };
 
-/** Pushes of one device and chat leave in order, one at a time. */
+/**
+ * Pushes of one device and chat leave one at a time, in the order their windows were
+ * opened. Not the order of `windowStart`: a fan-out that runs late opens a window for
+ * an older message while a newer one is being sent, and both would then leave at once.
+ */
 export const hasEarlierPending = async (db: Db, batch: PushBatch): Promise<boolean> =>
   (await db.pushBatch.count({
     where: {
       sessionId: batch.sessionId,
       chatId: batch.chatId,
-      windowStart: { lt: batch.windowStart },
+      id: { lt: batch.id },
       status: { in: ['open', 'sending'] },
     },
   })) > 0;
@@ -40,7 +44,10 @@ export const stillEligible = (db: Db, batch: PushBatch, now: Date): Promise<Push
   db.$queryRaw<PushItem[]>`
     SELECT sender.username AS sender, x.text, i.mention
     FROM push_batch_items i
-    JOIN messages x ON x.id = i.message_id AND x.state <> 'deleted'
+    -- Fetched by id for each item. Without the fence the planner may start from the
+    -- recipients' chats and read their whole history (200 ms instead of 3 ms).
+    CROSS JOIN LATERAL (SELECT * FROM messages
+      WHERE id = i.message_id AND state <> 'deleted' OFFSET 0) x
     JOIN users sender ON sender.id = x.sender_id
     JOIN sessions s ON s.id = i.session_id AND s.revoked_at IS NULL AND s.push_token IS NOT NULL
     JOIN users u ON u.id = s.user_id AND u.banned_at IS NULL

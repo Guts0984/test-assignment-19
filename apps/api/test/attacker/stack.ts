@@ -3,7 +3,7 @@ import { createTestDatabase } from '@messenger/db/testing/database';
 import { Redis } from 'ioredis';
 import { createClient, type Client, type ClientOptions } from './client';
 import { testEnv, type Profile } from './env';
-import { freePort, startProcess, waitForHttp, type Running } from './process';
+import { freePort, startProcess, type Running, waitForHttp, watchProcesses } from './process';
 import { startPushStub, type PushStub } from './push-stub';
 import { startWorker, type WorkerHandle } from './worker';
 
@@ -78,6 +78,7 @@ export interface StackOptions {
  * talk to the server over the network.
  */
 export const createStack = async (options: StackOptions = {}): Promise<Stack> => {
+  const killLeftovers = watchProcesses();
   const base = testEnv(options.profile ?? 'test-load', options.env ?? {});
   const database = await createTestDatabase(base['DATABASE_URL'] ?? '');
   const env = { ...base, DATABASE_URL: database.url, ...options.env };
@@ -141,6 +142,7 @@ export const createStack = async (options: StackOptions = {}): Promise<Stack> =>
       await Promise.all(workers.map((worker) => worker.kill()));
       await Promise.all(copies.map((copy) => copy.process().stop()));
       await stub?.stop();
+      killLeftovers();
       redis.disconnect();
       await db.$disconnect();
       await database.drop();

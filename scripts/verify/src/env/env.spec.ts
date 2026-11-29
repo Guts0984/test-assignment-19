@@ -10,6 +10,7 @@ import { envSchema as seedSchema } from '../../../seed/src/config/env.schema';
 import { envSchema as stackSchema } from '../../../../tests/stack/src/config/env.schema';
 import { envSchema as stubSchema } from '../../../../services/push-stub/src/config/env.schema';
 import { envSchema as loadSchema } from '../../../load/src/config/env.schema';
+import { envSchema as perfSchema } from '../../../perf/src/config/env.schema';
 import { parseDotenv, parsePlanVariables, readRepoFile } from './env-files';
 
 // Every schema is an object schema, possibly refined; both kinds expose `shape`.
@@ -21,6 +22,7 @@ const apps: readonly (readonly [string, z.ZodObject])[] = [
   ['web (public)', publicEnvSchema],
   ['push-stub', stubSchema],
   ['load', loadSchema],
+  ['perf', perfSchema],
   ['seed', seedSchema],
   ['stack tests', stackSchema],
 ];

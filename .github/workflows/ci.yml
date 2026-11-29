@@ -50,6 +50,8 @@ jobs:
     timeout-minutes: 30
     env:
       SEED_PROFILE: small
+      # Limits that would fire by accident are raised; the message limit stays.
+      ENV_PROFILE_FILE: env/test-load.env
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -66,6 +68,29 @@ jobs:
       - run: pnpm build:libs
       - name: Tests through nginx against both api copies
         run: pnpm test:stack
+      - name: Load with network drops and a Redis flush, then compare every device
+        run: pnpm load
+        env:
+          LOAD_USERS: '40'
+          LOAD_DURATION_S: '60'
+          LOAD_MSG_RATE: '20'
+          LOAD_FLUSH_AT_S: '30'
+      - name: Request budgets on the small seed
+        run: pnpm perf
+        env:
+          PERF_SAMPLES: '100'
+          # The runner is small and shared with the stack: one request at a time.
+          PERF_CONCURRENCY: '1'
+      - name: Big group with every member online
+        run: pnpm perf big-group
+        env:
+          PERF_BIG_MEMBERS: '1000'
+          PERF_BIG_SENDS: '40'
+          # The send time is reported only: the runner also hosts the stack and all
+          # 1 000 sockets (plan D-12). A message that does not arrive still fails.
+          PERF_REPORT_ONLY: 'true'
+      - name: Recount all stored state
+        run: pnpm verify:state
       - name: Service logs
         if: failure()
         run: docker compose logs --tail 300

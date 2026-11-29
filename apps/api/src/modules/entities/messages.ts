@@ -30,6 +30,7 @@ const attachmentsOf = async (tx: Tx, messageIds: bigint[]) => {
     where: { messageId: { in: messageIds } },
     orderBy: { position: 'asc' },
   });
+  if (links.length === 0) return [];
   const files = await tx.storedFile.findMany({
     where: { id: { in: links.map((link) => link.fileId) } },
   });
@@ -59,12 +60,11 @@ export const hydrateMessages = async (
 ): Promise<Message[]> => {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
-  const quoted = await quotedMessages(tx, rows, viewer);
-  const attachments = await attachmentsOf(tx, ids);
-  const mentions = await tx.mention.findMany({
-    where: { messageId: { in: ids } },
-    orderBy: { userId: 'asc' },
-  });
+  const [quoted, attachments, mentions] = await Promise.all([
+    quotedMessages(tx, rows, viewer),
+    attachmentsOf(tx, ids),
+    tx.mention.findMany({ where: { messageId: { in: ids } }, orderBy: { userId: 'asc' } }),
+  ]);
   const people = new Set(
     [...rows, ...[...quoted.values()].map((q) => q.row)].flatMap((row) => [
       row.senderId,

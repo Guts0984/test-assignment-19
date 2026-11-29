@@ -35,6 +35,27 @@ const exited = (child: ChildProcess): Promise<void> =>
     });
   });
 
+const started = new Set<ChildProcess>();
+
+const kill = (children: Iterable<ChildProcess>): void => {
+  for (const child of children) child.kill('SIGKILL');
+};
+process.once('exit', () => {
+  kill(started);
+});
+
+/**
+ * Marks the present moment. The returned function kills every service started after it
+ * that still runs: a test that failed half-way leaves one behind, and it would go on
+ * taking jobs from the shared Redis in later runs.
+ */
+export const watchProcesses = (): (() => void) => {
+  const earlier = new Set(started);
+  return () => {
+    kill([...started].filter((child) => !earlier.has(child)));
+  };
+};
+
 /** Runs a built service from `<app>/dist/main.js`. */
 export const startProcess = (app: string, env: Record<string, string>): Running => {
   const root = resolve(__dirname, '../../../..');
@@ -42,6 +63,8 @@ export const startProcess = (app: string, env: Record<string, string>): Running 
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  started.add(child);
+  child.once('exit', () => started.delete(child));
   let output = '';
   const collect = (chunk: Buffer) => {
     output += chunk.toString();

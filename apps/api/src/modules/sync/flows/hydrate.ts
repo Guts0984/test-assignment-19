@@ -40,21 +40,25 @@ export const hydrate = async (
     .filter((m) => m.removedAt && plan.removed.has(m.chatId))
     .map((m) => ({ type: 'chatRemoved', chatId: Number(m.chatId), rev: Number(m.rev) }));
   const pick = (ids: ReadonlySet<bigint>) => [...ids].flatMap((id) => members.get(id) ?? []);
-  const chats = await chatEntities(tx, pick(plan.chats));
   const selves = pick(plan.selves).map(selfEntity);
+  const counted = [...plan.unread].filter((id) => members.has(id));
+  // Independent reads run side by side; each page is made of current state anyway.
+  const [chats, messages, reads, deliveries, own, unread] = await Promise.all([
+    chatEntities(tx, pick(plan.chats)),
+    messageChanges(tx, userId, members, plan),
+    readChanges(tx, userId, members, plan, maxReceiptMembers),
+    deliveryChanges(tx, members, plan),
+    ownChanges(tx, userId, plan),
+    unreadChanges(tx, userId, counted, head),
+  ]);
   return [
     ...removals,
     ...chats.map((chat): Change => ({ type: 'chat', chat })),
     ...selves.map((self): Change => ({ type: 'self', self })),
-    ...(await messageChanges(tx, userId, members, plan)),
-    ...(await readChanges(tx, userId, members, plan, maxReceiptMembers)),
-    ...(await deliveryChanges(tx, members, plan)),
-    ...(await ownChanges(tx, userId, plan)),
-    ...(await unreadChanges(
-      tx,
-      userId,
-      [...plan.unread].filter((id) => members.has(id)),
-      head,
-    )),
+    ...messages,
+    ...reads,
+    ...deliveries,
+    ...own,
+    ...unread,
   ];
 };

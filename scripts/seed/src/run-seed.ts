@@ -91,7 +91,6 @@ const loadAccountsAndChats = async (
     ['memberships', chatRowsOf.MEMBERSHIP_COLUMNS, chatRowsOf.membershipRows(chats, seed, anchor)],
     ['membership_periods', chatRowsOf.PERIOD_COLUMNS, chatRowsOf.periodRows(chats, anchor)],
     ['chat_delivery', chatRowsOf.DELIVERY_COLUMNS, chatRowsOf.deliveryRows(chats)],
-    ['pins', chatRowsOf.PIN_COLUMNS, chatRowsOf.pinRows(chats, anchor)],
   ] as const;
   for (const [table, columns, rows] of loads) {
     await copyRows(client, table, columns, rows);
@@ -151,6 +150,8 @@ export const runSeed = async (options: SeedOptions): Promise<SeedResult> => {
       await client.query(index.create);
       options.log(`built ${index.name}`);
     }
+    await client.query(chatRowsOf.PIN_NEWEST, [options.anchor]);
+    options.log('pinned');
     await finish(client, options);
     return 'seeded';
   } finally {

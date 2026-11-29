@@ -280,12 +280,56 @@ importers:
 
   scripts/load:
     dependencies:
+      '@messenger/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@messenger/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@node-rs/argon2':
+        specifier: 2.2.2
+        version: 2.2.2
+      ioredis:
+        specifier: 5.11.1
+        version: 5.11.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      socket.io-client:
+        specifier: 4.8.4
+        version: 4.8.4
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
+  scripts/perf:
+    dependencies:
+      '@messenger/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@messenger/load':
+        specifier: workspace:*
+        version: link:../load
+      '@messenger/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      socket.io-client:
+        specifier: 4.8.4
+        version: 4.8.4
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
 
   scripts/seed:
     dependencies:

@@ -7,17 +7,20 @@
   },
   "scripts": {
     "typecheck": "pnpm build:libs && pnpm -r typecheck",
-    "lint": "pnpm build:libs && eslint . --max-warnings 0 && prettier --check .",
+    "lint": "pnpm build:libs && node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
     "test": "pnpm build && pnpm -r --workspace-concurrency=1 test",
     "build": "pnpm -r build",
     "verify:env": "pnpm build && pnpm --filter @messenger/verify verify:env",
     "ci:local": "bash scripts/ci-local.sh",
-    "build:libs": "pnpm --filter './packages/*' build",
+    "build:libs": "pnpm --filter './packages/*' --filter @messenger/load build",
     "verify:seed": "node --env-file=.env scripts/seed/dist/verify/main.js",
     "client:generate": "pnpm build:libs && pnpm --filter @messenger/api build && pnpm --filter @messenger/api openapi:emit && pnpm --filter @messenger/web client:generate && prettier --log-level warn --write apps/web/src/shared/api",
     "client:check": "pnpm client:generate && bash scripts/client-diff.sh",
-    "test:stack": "pnpm --filter @messenger/stack test:stack"
+    "test:stack": "pnpm --filter @messenger/stack test:stack",
+    "load": "pnpm build:libs && node --env-file=.env scripts/load/dist/main.js",
+    "perf": "pnpm build:libs && pnpm --filter @messenger/perf build && node --env-file=.env scripts/perf/dist/main.js",
+    "verify:state": "pnpm build:libs && pnpm --filter @messenger/perf build && node --env-file=.env scripts/perf/dist/main.js verify-state"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

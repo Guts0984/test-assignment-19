@@ -112,6 +112,12 @@ const consistencyChecks: readonly Check[] = [
     WHERE f.id IS NULL OR m.id IS NULL OR m.state = 'deleted'`,
   ),
   none(
+    'pins on deleted messages',
+    `
+    SELECT count(*) FROM pins p JOIN messages x ON x.chat_id = p.chat_id AND x.seq = p.seq
+    WHERE x.state = 'deleted'`,
+  ),
+  none(
     'membership periods missing',
     `
     SELECT count(*) FROM memberships m WHERE NOT EXISTS

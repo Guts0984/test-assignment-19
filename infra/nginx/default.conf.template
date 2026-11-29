@@ -9,15 +9,22 @@ resolver 127.0.0.11 valid=5s ipv6=off;
 # Websocket only, so no stickiness: any copy can serve any connection.
 upstream api {
   zone api 64k;
-  server api1:3000 resolve;
-  server api2:3000 resolve;
-  keepalive 64;
+  # Never marked dead: under load one reset would otherwise take a copy out of use, and
+  # two copies marked at once answer every request with 502. A copy that refuses a
+  # connection is still skipped, request by request, for the next one.
+  server api1:3000 resolve max_fails=0;
+  server api2:3000 resolve max_fails=0;
+  # Idle connections kept for reuse, so that a busy proxy does not open one per request.
+  keepalive 512;
+  # Shorter than the servers' idle limit, so nginx is the side that closes.
+  keepalive_timeout 60s;
 }
 
 upstream web {
   zone web 64k;
-  server web:3000 resolve;
+  server web:3000 resolve max_fails=0;
   keepalive 16;
+  keepalive_timeout 60s;
 }
 
 upstream push_stub {
@@ -58,6 +65,12 @@ server {
   }
 
   location /api/ {
+    # A copy that is gone is given up on quickly; the other one takes the request.
+    proxy_connect_timeout 2s;
+    # A sync page of a thousand changes stays in memory instead of a temporary file.
+    proxy_buffer_size 16k;
+    proxy_buffers 32 64k;
+    proxy_busy_buffers_size 128k;
     proxy_pass http://api;
   }
 

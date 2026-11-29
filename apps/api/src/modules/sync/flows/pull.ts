@@ -41,11 +41,15 @@ export const pull = async (deps: Deps, auth: Auth, cursor: number): Promise<Sync
   const page = rows.slice(0, size);
   const hasMore = rows.length > size;
   const next = hasMore ? Number(page.at(-1)?.pos ?? head) : head;
-  const changes = await hydrate(db, planFor(page), {
-    userId: auth.userId,
-    head,
-    maxReceiptMembers: env.READ_RECEIPT_MAX_MEMBERS,
-  });
+  // Most pulls find nothing new: they end here, without looking anything else up.
+  const changes =
+    page.length === 0
+      ? []
+      : await hydrate(db, planFor(page), {
+          userId: auth.userId,
+          head,
+          maxReceiptMembers: env.READ_RECEIPT_MAX_MEMBERS,
+        });
   await rememberIssued(deps, auth.sessionId, next);
   return { reset: false, changes, cursor: next, hasMore };
 };

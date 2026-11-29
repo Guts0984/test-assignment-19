@@ -1,5 +1,12 @@
 name: messenger
 
+# `.env`, then an optional profile that overrides it, for example
+# ENV_PROFILE_FILE=env/test-load.env for load runs (limits that would fire by accident).
+x-env-files: &env-files
+  - .env
+  - path: ${ENV_PROFILE_FILE:-.env}
+    required: false
+
 # Every Node service runs from one image.
 x-build: &build
   context: .
@@ -20,7 +27,7 @@ x-api: &api
   build: *build
   image: messenger-app
   command: ['node', 'apps/api/dist/main.js']
-  env_file: .env
+  env_file: *env-files
   ulimits:
     nofile: 100000
   depends_on:
@@ -121,7 +128,7 @@ services:
   migrate:
     <<: *app
     command: ['sh', '-c', 'pnpm --filter @messenger/db migrate && node scripts/seed/dist/main.js']
-    env_file: .env
+    env_file: *env-files
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       S3_ENDPOINT: http://minio:9000
@@ -152,7 +159,7 @@ services:
   worker:
     <<: *app
     command: ['node', 'apps/worker/dist/main.js']
-    env_file: .env
+    env_file: *env-files
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
@@ -175,7 +182,7 @@ services:
   push-stub:
     <<: *app
     command: ['node', 'services/push-stub/dist/main.js']
-    env_file: .env
+    env_file: *env-files
     environment:
       NODE_ENV: ${NODE_ENV}
       PUSH_STUB_PORT: '4000'
@@ -201,7 +208,13 @@ services:
   web:
     <<: *app
     working_dir: /app/apps/web
-    command: ['node', 'node_modules/next/dist/bin/next', 'start', '--port', '3000']
+    # Idle connections outlast nginx's 60 s, or nginx reuses one as it closes (502).
+    command:
+      - node
+      - node_modules/next/dist/bin/next
+      - start
+      - --port=3000
+      - --keepAliveTimeout=65000
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: ${API_INTERNAL_URL}

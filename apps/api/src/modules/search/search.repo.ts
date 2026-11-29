@@ -1,8 +1,12 @@
 import { Prisma } from '@messenger/db/client';
 import type { Tx } from '../core/deps';
 
-/** Newest messages of each chat examined before the full-text index is consulted. */
-const RECENT_WINDOW = 2000;
+/**
+ * Newest messages of each chat examined, in growing steps, before the full-text index
+ * is consulted. The index is fast for rare words and slow for common ones: two common
+ * words took 14 s on the full seed, and fill a page from a wider window instead.
+ */
+const RECENT_WINDOWS = [2000, 16_000, 128_000] as const;
 
 export interface Hit {
   readonly id: bigint;
@@ -28,7 +32,7 @@ const conditions = ({ userId, chatId, after }: Search) => ({
  * A newest-first walk of the recent messages of each chat. Complete only if the page
  * is full and nothing outside the windows can be newer than its oldest hit.
  */
-const recent = async (tx: Tx, search: Search): Promise<Hit[] | null> => {
+const recent = async (tx: Tx, search: Search, window: number): Promise<Hit[] | null> => {
   const { chats, older, visible } = conditions(search);
   const hits = await tx.$queryRaw<Hit[]>`
     SELECT x.id, x.created_at FROM memberships ms JOIN chats c ON c.id = ms.chat_id
@@ -36,7 +40,7 @@ const recent = async (tx: Tx, search: Search): Promise<Hit[] | null> => {
       SELECT r.id, r.created_at FROM (
         SELECT m.id, m.chat_id, m.seq, m.created_at, m.tsv FROM messages m
         WHERE m.chat_id = ms.chat_id
-          AND m.seq > greatest(ms.history_from_seq, c.last_seq - ${RECENT_WINDOW})
+          AND m.seq > greatest(ms.history_from_seq, c.last_seq - ${window})
         ORDER BY m.seq DESC OFFSET 0) r
       WHERE r.tsv @@ to_tsquery('simple', ${search.query}) AND ${visible} ${older}
       ORDER BY r.seq DESC LIMIT ${search.limit}) x
@@ -46,9 +50,9 @@ const recent = async (tx: Tx, search: Search): Promise<Hit[] | null> => {
   if (hits.length < search.limit || !last) return null;
   const [boundary] = await tx.$queryRaw<{ at: Date | null }[]>`
     SELECT max(m.created_at) AS at FROM memberships ms JOIN chats c ON c.id = ms.chat_id
-    JOIN messages m ON m.chat_id = ms.chat_id AND m.seq = c.last_seq - ${RECENT_WINDOW}
+    JOIN messages m ON m.chat_id = ms.chat_id AND m.seq = c.last_seq - ${window}
     WHERE ms.user_id = ${search.userId} AND ms.removed_at IS NULL
-      AND c.last_seq - ${RECENT_WINDOW} > ms.history_from_seq ${chats}`;
+      AND c.last_seq - ${window} > ms.history_from_seq ${chats}`;
   return !boundary?.at || last.created_at >= boundary.at ? hits : null;
 };
 
@@ -69,5 +73,10 @@ const everything = (tx: Tx, search: Search): Promise<Hit[]> => {
     ORDER BY r.created_at DESC, r.id DESC LIMIT ${search.limit}`;
 };
 
-export const searchHits = async (tx: Tx, search: Search): Promise<Hit[]> =>
-  (await recent(tx, search)) ?? everything(tx, search);
+export const searchHits = async (tx: Tx, search: Search): Promise<Hit[]> => {
+  for (const window of RECENT_WINDOWS) {
+    const hits = await recent(tx, search, window);
+    if (hits) return hits;
+  }
+  return everything(tx, search);
+};

@@ -20,6 +20,11 @@ export const envSchema = z.object({
   LOAD_DURATION_S: intVar(600, 1),
   LOAD_MSG_RATE: intVar(50, 1),
   LOAD_DROP_RATE: ratioVar(0.1),
+  LOAD_GROUP_SIZE: intVar(6, 3),
+  LOAD_SEED: intVar(1, 0),
+  /** Seconds into the run at which Redis is flushed; 0 never. */
+  LOAD_FLUSH_AT_S: intVar(0, 0),
+  REDIS_URL: requiredUrlVar(),
 });
 
 export type Env = Readonly<z.infer<typeof envSchema>>;

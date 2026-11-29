@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { UPSTREAM_KEEP_ALIVE_MS } from '@messenger/shared/rules/proxy';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule } from '@nestjs/swagger';
@@ -27,6 +28,9 @@ export const createApp = async (env: Env): Promise<NestExpressApplication> => {
     logger: [...LOG_LEVELS[env.LOG_LEVEL]],
     abortOnError: false,
   });
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = UPSTREAM_KEEP_ALIVE_MS;
+  server.headersTimeout = UPSTREAM_KEEP_ALIVE_MS + 1_000;
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cookieParser());

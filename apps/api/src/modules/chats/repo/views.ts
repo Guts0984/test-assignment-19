@@ -12,11 +12,14 @@ export const chatViews = async (
   const members = await tx.membership.findMany({
     where: { userId, chatId: { in: [...chatIds] }, removedAt: null },
   });
-  const chats = await chatEntities(tx, members);
-  const unread = await unreadChanges(tx, userId, chatIds, 0);
-  const rows = await lastMessageRows(tx, userId, chatIds);
   const historyFrom = new Map(members.map((m) => [m.chatId, m.historyFromSeq]));
-  const messages = await hydrateMessages(tx, rows, { userId, historyFrom });
+  const [chats, unread, messages] = await Promise.all([
+    chatEntities(tx, members),
+    unreadChanges(tx, userId, chatIds, 0),
+    lastMessageRows(tx, userId, chatIds).then((rows) =>
+      hydrateMessages(tx, rows, { userId, historyFrom }),
+    ),
+  ]);
   return chatIds.flatMap((chatId) => {
     const id = Number(chatId);
     const member = members.find((m) => m.chatId === chatId);
@@ -52,16 +55,16 @@ export const listChats = async (
     WHERE (activity, chat_id) < (${activityBefore}::bigint, ${idBefore}::bigint)
     ORDER BY activity DESC, chat_id DESC LIMIT ${page.limit + 1}`;
   const shown = rows.slice(0, page.limit);
-  const [total] = await tx.$queryRaw<{ total: bigint }[]>`
-    SELECT coalesce(sum(unread_count(chat_id, user_id)), 0)::bigint AS total
-    FROM memberships WHERE user_id = ${userId} AND removed_at IS NULL`;
+  const ids = shown.map((row) => row.chat_id);
+  const [[total], chats] = await Promise.all([
+    tx.$queryRaw<{ total: bigint }[]>`
+      SELECT coalesce(sum(unread_count(chat_id, user_id)), 0)::bigint AS total
+      FROM memberships WHERE user_id = ${userId} AND removed_at IS NULL`,
+    chatViews(tx, userId, ids),
+  ]);
   const last = shown.at(-1);
   return {
-    chats: await chatViews(
-      tx,
-      userId,
-      shown.map((row) => row.chat_id),
-    ),
+    chats,
     totalUnread: Number(total?.total ?? 0n),
     nextCursor: rows.length > page.limit && last ? `${last.activity}_${last.chat_id}` : null,
   };

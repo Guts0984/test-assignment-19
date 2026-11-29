@@ -81,12 +81,15 @@ export function* deliveryRows(chats: readonly SeedChat[]): Rows {
   }
 }
 
-export const PIN_COLUMNS = ['chat_id', 'seq', 'pinned_by', 'pinned_at'] as const;
-
-export function* pinRows(chats: readonly SeedChat[], anchor: Date): Rows {
-  for (const chat of chats) {
-    if (chat.type === 'group' && chat.id % 5 === 1) {
-      yield [chat.id, chat.messageCount, chat.members[0] ?? 1, anchor];
-    }
-  }
-}
+/**
+ * Every fifth group pins its newest message that still exists: which ones are deleted
+ * is only known once they are loaded. `$1` is the pinning time.
+ */
+export const PIN_NEWEST = `
+  INSERT INTO pins (chat_id, seq, pinned_by, pinned_at)
+  SELECT c.id, last.seq, owner.user_id, $1::timestamptz
+  FROM chats c
+  JOIN memberships owner ON owner.chat_id = c.id AND owner.role = 'owner'
+  CROSS JOIN LATERAL (SELECT seq FROM messages x
+    WHERE x.chat_id = c.id AND x.state <> 'deleted' ORDER BY seq DESC LIMIT 1) last
+  WHERE c.type = 'group' AND c.id % 5 = 1`;

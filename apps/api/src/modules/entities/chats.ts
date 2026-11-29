@@ -19,8 +19,10 @@ export const chatEntities = async (tx: Tx, members: readonly Membership[]): Prom
   const viewer = members[0]?.userId;
   if (viewer === undefined) return [];
   const ids = members.map((member) => member.chatId);
-  const chats = await tx.chat.findMany({ where: { id: { in: ids } } });
-  const pins = await tx.pin.findMany({ where: { chatId: { in: ids } }, orderBy: { seq: 'asc' } });
+  const [chats, pins] = await Promise.all([
+    tx.chat.findMany({ where: { id: { in: ids } } }),
+    tx.pin.findMany({ where: { chatId: { in: ids } }, orderBy: { seq: 'asc' } }),
+  ]);
   const peers = await tx.user.findMany({
     where: { id: { in: chats.flatMap((chat) => peerOf(chat, viewer) ?? []) } },
     select: { id: true, username: true },

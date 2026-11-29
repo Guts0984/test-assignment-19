@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
+import { UPSTREAM_KEEP_ALIVE_MS } from '@messenger/shared/rules/proxy';
 import { issuePushToken } from '@messenger/shared/push/token';
 import type { Env } from './config/env.schema';
 import { handleControl, type Behaviour } from './control';
@@ -29,7 +30,7 @@ export const createStubServer = (env: Env): Server => {
     counter: { requests: 0 },
   };
   const control = { adminToken: env.PUSH_STUB_ADMIN_TOKEN, store, behaviour };
-  return createServer((request, response) => {
+  const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://stub').pathname;
     const route = async (): Promise<void> => {
       if (request.method === 'POST' && path === '/push') {
@@ -52,4 +53,7 @@ export const createStubServer = (env: Env): Server => {
       if (!response.headersSent) send(response, 500, { error: 'push service failure' });
     });
   });
+  server.keepAliveTimeout = UPSTREAM_KEEP_ALIVE_MS;
+  server.headersTimeout = UPSTREAM_KEEP_ALIVE_MS + 1_000;
+  return server;
 };

@@ -113,10 +113,11 @@ export const sendMessage = async (
     throw error;
   }
   const { message, access, fresh } = stored;
-  if (fresh) {
-    deps.publisher.toChat(chatId, Number(access.chat.membershipEpoch), [
-      { type: 'message', message: await broadcastMessage(deps.db, message) },
-    ]);
-  }
-  return viewerMessage(deps.db, message, access.member);
+  if (!fresh) return viewerMessage(deps.db, message, access.member);
+  const shared = await broadcastMessage(deps.db, message);
+  deps.publisher.toChat(chatId, Number(access.chat.membershipEpoch), [
+    { type: 'message', message: shared },
+  ]);
+  // Only a quote reads differently for its sender than for the whole chat.
+  return message.replyToSeq === null ? shared : viewerMessage(deps.db, message, access.member);
 };
