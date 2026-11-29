@@ -10,7 +10,7 @@ import { firstParam, MAX_PAGES, newerParam, olderParam, PAGE_SIZE, type PagePara
 /** History pages from the server, kept live by the replica. */
 export const useFeed = (chatId: number, jumpTo: number | undefined, visit: number) => {
   const replica = useReplica();
-  const { state, outside } = useSnapshot();
+  const { state, outside, generation } = useSnapshot();
   const slot = state.chats[chatId];
   const period = slot?.self?.joinedSeq;
   const query = useInfiniteQuery<
@@ -21,7 +21,7 @@ export const useFeed = (chatId: number, jumpTo: number | undefined, visit: numbe
     PageParam
   >({
     // Asking for the same place again starts from its page: it may have been let go.
-    queryKey: ['history', chatId, jumpTo ?? 'end', visit, period],
+    queryKey: ['history', chatId, jumpTo ?? 'end', visit, period, generation],
     queryFn: async ({ pageParam }) =>
       historySchema.parse(await messagesHistory(chatId, { ...pageParam, limit: PAGE_SIZE })),
     initialPageParam: firstParam(jumpTo),

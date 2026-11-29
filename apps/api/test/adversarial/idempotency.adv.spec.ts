@@ -10,7 +10,7 @@ import {
   send,
   sendRaw,
 } from '../attacker/chats';
-import { expectError } from '../attacker/errors';
+import { codeOf, expectError } from '../attacker/errors';
 import { assertInvariants } from '../attacker/invariants';
 import { poll } from '../attacker/poll';
 import { useStack } from '../attacker/use-stack';
@@ -62,6 +62,21 @@ describe('INV-2: idempotent send', () => {
     expect(upper.seq).toBe(1);
     expect((await send(b, first, { text: 'mine', clientMsgId })).seq).toBe(2);
     await assertInvariants(stack(), { replay: false });
+  });
+
+  it('names the conflict when one id races into two chats', async () => {
+    const [a, b] = (await people(stack(), 2)) as [Device, Device];
+    for (let round = 0; round < 10; round += 1) {
+      const chats = [await createGroup(a, [b]), await createGroup(a, [b])];
+      const clientMsgId = crypto.randomUUID();
+      const replies = await Promise.all(
+        chats.map((chatId) => sendRaw(a, chatId, { clientMsgId, text: 'same' })),
+      );
+      expect(replies.map((r) => (r.status === 200 ? 'ok' : codeOf(r))).sort()).toEqual([
+        'IDEMPOTENCY_CONFLICT',
+        'ok',
+      ]);
+    }
   });
 
   it('answers a retry with the same seq after deletion, removal and a spent limit', async () => {

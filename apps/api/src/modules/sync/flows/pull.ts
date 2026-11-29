@@ -3,7 +3,7 @@ import type { SyncPage } from '@messenger/shared/schemas/changes';
 import type { Auth } from '../../../common/auth';
 import { apiError } from '../../../common/api-error';
 import type { Deps } from '../../core/deps';
-import { countAfter, feedAfter, sequenceChanges } from '../repo/feed';
+import { countAfter, feedAfter, prunedUpTo, sequenceChanges } from '../repo/feed';
 import { hydrate } from './hydrate';
 import { emptyPlan, planFor, wantChat } from './plan';
 
@@ -26,6 +26,8 @@ export const pull = async (deps: Deps, auth: Auth, cursor: number): Promise<Sync
   const session = await db.session.findUniqueOrThrow({ where: { id: auth.sessionId } });
   // A position this device was never given is forged or belongs to someone else.
   if (cursor > Number(session.issuedPos)) throw apiError('SYNC_CURSOR_INVALID');
+  // Changes after it may be gone: what was missed can no longer be told.
+  if (cursor < (await prunedUpTo(db))) return reload;
   const size = env.SYNC_PAGE_SIZE;
   const rows = await feedAfter(db, auth.userId, cursor, head, size + 1);
   const oldest = rows[0];

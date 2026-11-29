@@ -152,6 +152,16 @@ describe('replica storage', () => {
     expect(replica.store.get().outside['1:1']).toEqual(erased);
   });
 
+  it('tells pages loaded before a reload apart', async () => {
+    const replica = createReplica(await database(), 1);
+    await replica.replace(base, 0);
+    const before = replica.store.get().generation;
+    await replica.apply([{ type: 'message', message: message(1) }]);
+    expect(replica.store.get().generation).toBe(before);
+    await replica.replace(base, 5);
+    expect(replica.store.get().generation).toBe(before + 1);
+  });
+
   it('erases deleted text from the disk', async () => {
     const db = await database();
     const replica = createReplica(db, 1);

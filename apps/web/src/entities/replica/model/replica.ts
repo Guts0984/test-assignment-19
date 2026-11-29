@@ -13,6 +13,8 @@ export interface Snapshot {
   readonly state: DeviceState;
   /** Changes to messages older than the device keeps, since it started. */
   readonly outside: Outside;
+  /** Grows when everything was loaded anew: pages fetched before may be stale. */
+  readonly generation: number;
 }
 
 export interface Replica {
@@ -37,6 +39,7 @@ export const createReplica = (db: LocalDb, userId: number): Replica => {
     ready: false,
     state: emptyState(userId),
     outside: {},
+    generation: 0,
   });
   let tail: Promise<unknown> = Promise.resolve();
   /** Writes happen one at a time, in the order they were asked for. */
@@ -47,10 +50,11 @@ export const createReplica = (db: LocalDb, userId: number): Replica => {
   };
   const commit = async (changes: readonly Change[], cursor?: number) => {
     await persist(db, userId, changes, cursor);
-    store.set(({ ready, state, outside }) => {
+    store.set(({ ready, state, outside, generation }) => {
       const next = step(state, changes);
       return {
         ready,
+        generation,
         state: { ...next, cursor: Math.max(next.cursor, cursor ?? 0) },
         outside: outsideUpdates(outside, changes, next),
       };
@@ -61,7 +65,7 @@ export const createReplica = (db: LocalDb, userId: number): Replica => {
     load: () =>
       queue(async () => {
         const stored = await loadState(db, userId);
-        if (stored) store.set({ ready: true, state: stored, outside: {} });
+        if (stored) store.set((all) => ({ ...all, ready: true, state: stored, outside: {} }));
         return stored !== null;
       }),
     apply: (changes) => queue(() => commit(changes)),
@@ -75,7 +79,12 @@ export const createReplica = (db: LocalDb, userId: number): Replica => {
       queue(async () => {
         const state = { ...step(emptyState(userId), changes), cursor };
         await replaceState(db, state);
-        store.set({ ready: true, state, outside: {} });
+        store.set(({ generation }) => ({
+          ready: true,
+          state,
+          outside: {},
+          generation: generation + 1,
+        }));
       }),
     remember: (chatId, messages, reachesStart) =>
       queue(async () => {

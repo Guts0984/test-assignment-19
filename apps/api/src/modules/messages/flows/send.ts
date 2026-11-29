@@ -112,15 +112,18 @@ export const sendMessage = async (
     stored = await transaction(deps, (tx) => store(deps, tx, request, forwarded));
   } catch (error) {
     // Nothing is given back once a twin of this very request has been stored.
+    let cause = error;
     const twin = await findRepeat(deps.db, userId, input.clientMsgId, chatId, hash).catch(
       (failure: unknown) => {
-        // A conflict stored something else: this attempt stored nothing.
-        if (isApiError(failure, 'IDEMPOTENCY_CONFLICT')) return null;
-        throw error;
+        // A conflict stored something else: this attempt stored nothing. Sends to two
+        // chats take different locks, so only the constraint may have noticed.
+        if (!isApiError(failure, 'IDEMPOTENCY_CONFLICT')) throw error;
+        cause = failure;
+        return null;
       },
     );
     if (!twin) await slot.refund();
-    throw error;
+    throw cause;
   }
   const { message, access, fresh } = stored;
   if (!fresh) return viewerMessage(deps.db, message, access.member);

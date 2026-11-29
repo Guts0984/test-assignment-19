@@ -20,6 +20,7 @@ const MESSAGES = [
   '時々、行く',
   '1\uFE0F\u20E3 keycap',
   'ΟΔΟΣ.ΑΘΗΝΑ',
+  '東京都渋谷区に住む',
 ];
 
 const CASES: readonly (readonly [string, number])[] = [
@@ -32,6 +33,8 @@ const CASES: readonly (readonly [string, number])[] = [
   ['नमस्ते', 6],
   ['cafe\u0301', 7],
   ['nicely', 8],
+  ['渋谷', 13],
+  ['谷区に', 13],
   ['m²', 9],
   ['時々', 10],
   ['1\uFE0F\u20E3 keycap', 11],

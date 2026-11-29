@@ -261,6 +261,7 @@ model ChangeEvent {
 model FeedHead {
   id Int @id @db.SmallInt
   pos BigInt
+  prunedPos BigInt @default(0) @map("pruned_pos")
   @@map("feed_head")
 }
 

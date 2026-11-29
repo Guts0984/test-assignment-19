@@ -1,31 +1,34 @@
 import type { Db, PushBatch } from '@messenger/db/client';
 import type { PushItem } from './domain/compose';
 
-/** Stops the window accepting messages; a failed push may be sent again by hand. */
-export const closeBatch = async (db: Db, batch: PushBatch): Promise<void> => {
-  await db.$transaction(async (tx) => {
+/**
+ * Stops the window accepting messages and claims the right to send: pushes of one device
+ * and chat leave one at a time, in the order their windows were opened. Not the order of
+ * `windowStart`: a fan-out that runs late opens a window for an older message while a
+ * newer one is being sent. A failed push run again by hand is older than one that may be
+ * on its way, so it waits for that too. False: another one goes first.
+ */
+export const closeBatch = (db: Db, batch: PushBatch): Promise<boolean> =>
+  db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(727100, hashint8(${batch.chatId}))`;
+    const current = await tx.pushBatch.findUniqueOrThrow({ where: { id: batch.id } });
+    const { sessionId, chatId, id } = batch;
+    const earlier = { id: { lt: id }, status: { in: ['open', 'sending'] } };
+    const sending = { id: { not: id }, status: 'sending' };
+    const ahead = await tx.pushBatch.count({
+      where: {
+        sessionId,
+        chatId,
+        OR: current.status === 'sending' ? [earlier] : [earlier, sending],
+      },
+    });
+    if (ahead > 0) return false;
     await tx.pushBatch.updateMany({
-      where: { id: batch.id, status: { in: ['open', 'failed'] } },
+      where: { id, status: { in: ['open', 'failed'] } },
       data: { status: 'sending' },
     });
+    return true;
   });
-};
-
-/**
- * Pushes of one device and chat leave one at a time, in the order their windows were
- * opened. Not the order of `windowStart`: a fan-out that runs late opens a window for
- * an older message while a newer one is being sent, and both would then leave at once.
- */
-export const hasEarlierPending = async (db: Db, batch: PushBatch): Promise<boolean> =>
-  (await db.pushBatch.count({
-    where: {
-      sessionId: batch.sessionId,
-      chatId: batch.chatId,
-      id: { lt: batch.id },
-      status: { in: ['open', 'sending'] },
-    },
-  })) > 0;
 
 export const lastSentAt = async (db: Db, batch: PushBatch): Promise<Date | null> => {
   const previous = await db.pushBatch.findFirst({

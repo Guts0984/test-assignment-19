@@ -32,7 +32,7 @@ export const snippetOf = (text: string): string =>
 
 /**
  * What separates words. Must stay the list in `search_vector` (migration
- * `0005_search_words`), or stored words stop being found; what Postgres cannot store is
+ * `0006_cjk_and_retention`), or stored words stop being found; what Postgres cannot store is
  * added. Combining marks are parts of words, as most Indic scripts need.
  */
 const SEPARATORS = [
@@ -47,6 +47,10 @@ const SEPARATORS = [
 // eslint-disable-next-line no-misleading-character-class -- code point ranges on purpose
 const SEPARATOR = new RegExp(`[${SEPARATORS}]+`, 'u');
 const TERM_LENGTH = 64;
+/** Written without spaces: stored as every ending of a run, 16 characters at most. */
+const CJK =
+  /[\u3005-\u3007\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\u{20000}-\u{3FFFF}]/u;
+const CJK_LENGTH = 16;
 
 /**
  * A `tsquery` for user input: every word required, the last one as a prefix. Words are
@@ -56,8 +60,15 @@ const TERM_LENGTH = 64;
 export const searchQuery = (input: string): string | null => {
   const folded = input.normalize('NFC').toLowerCase().replaceAll('ς', 'σ');
   const words = folded.split(SEPARATOR).filter((word) => word !== '');
-  // Cut by code points: cutting by code units could split a character in two.
-  const terms = words.slice(0, 10).map((word) => Array.from(word).slice(0, TERM_LENGTH).join(''));
+  const terms = words.slice(0, 10).map((word) => ({
+    cjk: CJK.test(word),
+    // Cut by code points: cutting by code units could split a character in two.
+    text: Array.from(word)
+      .slice(0, CJK.test(word) ? CJK_LENGTH : TERM_LENGTH)
+      .join(''),
+  }));
   if (terms.length === 0) return null;
-  return terms.map((term, i) => `'${term}'${i === terms.length - 1 ? ':*' : ''}`).join(' & ');
+  return terms
+    .map(({ text, cjk }, i) => `'${text}'${cjk || i === terms.length - 1 ? ':*' : ''}`)
+    .join(' & ');
 };

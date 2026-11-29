@@ -10,8 +10,10 @@ import { ENV } from '../../infra/tokens';
 import { setFileCookie } from '../files/cookie';
 import {
   clearRefreshCookie,
+  readDeviceCookie,
   readRefreshCookie,
   requireOwnOrigin,
+  setDeviceCookie,
   setRefreshCookie,
 } from './cookies';
 import {
@@ -67,7 +69,7 @@ export class AuthController {
       ip: requestIp(this.env, request),
       userAgent: (request.headers['user-agent'] ?? 'unknown').slice(0, 300),
     };
-    const result = await login(this.deps, body, client);
+    const result = await login(this.deps, body, client, readDeviceCookie(request));
     this.signedIn(response, result);
     return result.session;
   }
@@ -104,8 +106,10 @@ export class AuthController {
     await resetPassword(this.deps, body);
   }
 
-  private signedIn(response: Response, { refreshToken, session }: SignedIn): void {
+  private signedIn(response: Response, signed: SignedIn): void {
+    const { refreshToken, session, deviceCookie } = signed;
     setRefreshCookie(this.env, response, refreshToken);
+    if (deviceCookie) setDeviceCookie(this.env, response, deviceCookie);
     setFileCookie(this.env, response, session.user.id, session.sessionId);
   }
 }

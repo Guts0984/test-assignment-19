@@ -8,7 +8,8 @@ export interface ChatAvatarProps {
 }
 
 const WithPhoto = ({ photoFileId, ...rest }: ChatAvatarProps & { photoFileId: number }) => {
-  const link = useFileUrl(photoFileId, 'original');
+  // Never the original, which may be many megabytes; the letter shows until it is made.
+  const link = useFileUrl(photoFileId, 'thumbnail');
   return <Avatar {...rest} photo={link.data} />;
 };
 

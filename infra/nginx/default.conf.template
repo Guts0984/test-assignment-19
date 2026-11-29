@@ -47,10 +47,18 @@ server {
   # The shared error shape for what nginx refuses on its own.
   error_page 413 @too_large;
   error_page 502 504 @unavailable;
+  # A path, not a name: a request without a usable URI cannot enter a named location.
+  error_page 400 414 494 =400 /nginx-bad-request;
 
   location @too_large {
     default_type application/json;
     return 413 '{"error":{"code":"PAYLOAD_TOO_LARGE","message":"The request is too large"}}';
+  }
+
+  location = /nginx-bad-request {
+    internal;
+    default_type application/json;
+    return 400 '{"error":{"code":"VALIDATION_FAILED","message":"The request is not valid"}}';
   }
 
   location @unavailable {

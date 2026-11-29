@@ -34,3 +34,16 @@ export const requireOwnOrigin = (env: Env, request: Request): void => {
   const { origin } = request.headers;
   if (origin !== undefined && !allowedOrigins(env).includes(origin)) throw apiError('FORBIDDEN');
 };
+
+const DEVICE_COOKIE = 'mf_device';
+const DEVICE_COOKIE_AGE_MS = 365 * 86_400_000;
+
+/** Marks this browser as one its owner has signed in on; worth nothing on its own. */
+export const setDeviceCookie = (env: Env, response: Response, value: string): void => {
+  response.cookie(DEVICE_COOKIE, value, { ...options(env), maxAge: DEVICE_COOKIE_AGE_MS });
+};
+
+export const readDeviceCookie = (request: Request): string | undefined => {
+  const value = (request.cookies as Record<string, unknown>)[DEVICE_COOKIE];
+  return typeof value === 'string' ? value : undefined;
+};

@@ -973,6 +973,15 @@
               "default": 100,
               "type": "integer"
             }
+          },
+          {
+            "name": "prefix",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "pattern": "^[a-z0-9_]{1,32}$",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6687,9 +6696,13 @@
           },
           "instance": {
             "type": "string"
+          },
+          "redis": {
+            "type": "string",
+            "enum": ["up", "down"]
           }
         },
-        "required": ["status", "instance"],
+        "required": ["status", "instance", "redis"],
         "additionalProperties": false
       },
       "ErrorResponseDto": {

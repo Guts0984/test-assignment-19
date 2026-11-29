@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { Deps } from '../infra/deps';
 import { DEPS } from '../infra/tokens';
 import { sweepOrphans } from './file-delete/file-delete';
+import { pruneOld } from './retention/retention';
 import { handlers } from './handlers';
 import { createReconciler } from './outbox-reconciler/reconciler';
 import { every } from './every';
@@ -63,6 +64,7 @@ export class ProcessorsService implements OnApplicationBootstrap, OnApplicationS
         while ((await reconciler.tick()) >= env.RECONCILE_BATCH);
       }),
       every(SWEEP_INTERVAL_MS, () => sweepOrphans(this.deps)),
+      every(env.RETENTION_INTERVAL_MS, () => pruneOld(this.deps)),
     );
   }
 

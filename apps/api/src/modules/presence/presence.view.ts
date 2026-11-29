@@ -40,17 +40,19 @@ export const sharingPairs = async (
 /** What is true of each person, whoever is watching. */
 export const factsOf = async (db: Db, store: PresenceStore, userIds: readonly number[]) => {
   const online = await store.onlineUsers(userIds).catch(() => new Set<number>());
-  const users = await db.user.findMany({
-    where: { id: { in: [...userIds] } },
-    select: { id: true, hideLastSeen: true, lastSeenAt: true },
-  });
+  const users = await db.$queryRaw<{ id: number; hidden: boolean; seen: Date | null }[]>`
+    SELECT id::float8 AS id, hide_last_seen AS hidden, last_seen_at AS seen
+    FROM users WHERE id = ANY(${[...userIds]}::bigint[])`;
   return users.map((user) => ({
-    userId: Number(user.id),
-    online: online.has(Number(user.id)),
-    hideLastSeen: user.hideLastSeen,
-    lastSeenAt: user.lastSeenAt?.toISOString() ?? null,
+    userId: user.id,
+    online: online.has(user.id),
+    hideLastSeen: user.hidden,
+    lastSeenAt: user.seen?.toISOString() ?? null,
   }));
 };
+
+export const sameFacts = (a: Facts | undefined, b: Facts): boolean =>
+  a?.online === b.online && a.hideLastSeen === b.hideLastSeen && a.lastSeenAt === b.lastSeenAt;
 
 export type Facts = Awaited<ReturnType<typeof factsOf>>[number];
 

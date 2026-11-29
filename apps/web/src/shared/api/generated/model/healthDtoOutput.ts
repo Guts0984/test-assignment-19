@@ -4,8 +4,10 @@
  * Messenger API
  * OpenAPI spec version: 1.0
  */
+import type { HealthDtoOutputRedis } from './healthDtoOutputRedis';
 
 export interface HealthDtoOutput {
   status: 'ok';
   instance: string;
+  redis: HealthDtoOutputRedis;
 }

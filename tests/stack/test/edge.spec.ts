@@ -6,7 +6,8 @@ import { codeOf } from '../../../apps/api/test/attacker/errors';
 import { poll } from '../../../apps/api/test/attacker/poll';
 import { env } from '../src/config/env';
 import { recreate, waitForStack } from '../src/support/compose';
-import { signIn } from '../src/support/people';
+import { base, signIn } from '../src/support/people';
+import { connect } from 'node:net';
 
 describe('ST:upload-413', () => {
   it('accepts a file of exactly the limit and refuses one byte more, in the error shape', async () => {
@@ -24,6 +25,24 @@ describe('ST:upload-413', () => {
       title: 'x'.repeat(200_000),
     });
     expect([reply.status, codeOf(reply)]).toEqual([413, 'PAYLOAD_TOO_LARGE']);
+  });
+});
+
+describe('ST:bad-request', () => {
+  it('answers what nginx itself refuses in the shared error shape', async () => {
+    const url = new URL(base);
+    const reply = await new Promise<string>((done, fail) => {
+      const socket = connect(Number(url.port), url.hostname);
+      let text = '';
+      socket.on('data', (data) => (text += data.toString()));
+      socket.on('end', () => {
+        done(text);
+      });
+      socket.on('error', fail);
+      socket.write(`GET /api/%zz HTTP/1.1\r\nHost: ${url.host}\r\nConnection: close\r\n\r\n`);
+    });
+    expect(reply).toMatch(/^HTTP\/1\.1 400/);
+    expect(reply).toContain('"code":"VALIDATION_FAILED"');
   });
 });
 

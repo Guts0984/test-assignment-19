@@ -16,6 +16,12 @@ export const sequenceChanges = async (tx: Tx): Promise<number> => {
   return Number(row?.head ?? 0n);
 };
 
+/** The newest change already removed as too old. */
+export const prunedUpTo = async (tx: Tx): Promise<number> => {
+  const head = await tx.feedHead.findUnique({ where: { id: 1 } });
+  return Number(head?.prunedPos ?? 0n);
+};
+
 /**
  * A chat's changes in a position range, from a little before the join: a change made
  * just before it can commit after the new member's snapshot, and would be lost. Pages

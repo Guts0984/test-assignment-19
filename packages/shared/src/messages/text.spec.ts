@@ -2,6 +2,12 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { firstUrl, isBlank, parseMentions, searchQuery, snippetOf } from './text';
 
+describe('search in scripts without spaces', () => {
+  it('matches from any character, every word as a prefix', () => {
+    expect(searchQuery('渋谷 駅')).toBe("'渋谷':* & '駅':*");
+  });
+});
+
 describe('blank text', () => {
   it.each(['', '   ', '\n\t', '\u200B\u200B', ' \uFEFF\u2060 ', '\u202E'])(
     '%j is blank',
@@ -50,7 +56,7 @@ describe('search query', () => {
 
   it.each([
     ['m² µm', "'m²' & 'µm':*"],
-    ['時々、〇', "'時々' & '〇':*"],
+    ['時々、〇', "'時々':* & '〇':*"],
     ['1\uFE0F\u20E3 love', "'1' & 'love':*"],
     ['ΟΔΟΣ', "'οδοσ':*"],
     ['a\uD800b', "'a' & 'b':*"],
@@ -73,7 +79,7 @@ describe('search query', () => {
       fc.property(fc.string({ unit: 'binary' }), (input) => {
         const query = searchQuery(input);
         if (query !== null)
-          expect(query).toMatch(/^'[^\s'\\&|!:*()<>]+'( & '[^\s'\\&|!:*()<>]+')*:\*$/u);
+          expect(query).toMatch(/^'[^\s'\\&|!:*()<>]+'(:\*)?( & '[^\s'\\&|!:*()<>]+'(:\*)?)*$/u);
       }),
       { numRuns: 500 },
     );

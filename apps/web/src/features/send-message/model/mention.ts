@@ -13,3 +13,7 @@ export const suggestions = (
   limit = 5,
 ): readonly string[] =>
   names.filter((name) => name.startsWith(typed) && name !== typed).slice(0, limit);
+
+/** The next choice in a list that goes round, for the arrow keys. */
+export const stepped = (active: number, step: 1 | -1, count: number): number =>
+  count === 0 ? 0 : (active + step + count) % count;

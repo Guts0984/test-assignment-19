@@ -57,6 +57,12 @@ export const chatListSchema = z.object({
 export const membersQuerySchema = z.strictObject({
   after: z.coerce.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).default(0),
   limit: z.coerce.number().int().min(1).max(200).default(100),
+  /** Only members whose username starts with this. */
+  prefix: z
+    .string()
+    .toLowerCase()
+    .regex(/^[a-z0-9_]{1,32}$/)
+    .optional(),
 });
 export const memberListSchema = z.object({
   members: z.array(

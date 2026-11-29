@@ -20,12 +20,12 @@ x-build: &build
 
 x-app: &app
   build: *build
-  image: messenger-app
+  image: ${APP_IMAGE}
 
 # Settings shared by the two api copies; each overrides its name.
 x-api: &api
   build: *build
-  image: messenger-app
+  image: ${APP_IMAGE}
   command: ['node', 'apps/api/dist/main.js']
   env_file: *env-files
   ulimits:
@@ -53,7 +53,7 @@ x-api-environment: &api-environment
   S3_ENDPOINT: http://minio:9000
   API_PORT: '3000'
   # Only nginx may say who the client is.
-  TRUSTED_PROXY_IPS: 10.231.57.10
+  TRUSTED_PROXY_IPS: ${NETWORK_PREFIX}.10
   NODE_ENV: ${NODE_ENV}
   CLOCK_MODE: ${CLOCK_MODE}
 
@@ -246,7 +246,7 @@ services:
       net.core.somaxconn: 8192
     networks:
       default:
-        ipv4_address: 10.231.57.10
+        ipv4_address: ${NETWORK_PREFIX}.10
     depends_on:
       push-stub:
         condition: service_healthy
@@ -268,9 +268,9 @@ networks:
       config:
         # Pinned: an automatically chosen 192.168.x range can take over the address of
         # a home router and cut the host off from the internet.
-        - subnet: 10.231.57.0/24
+        - subnet: ${NETWORK_PREFIX}.0/24
           # Dynamic addresses stay clear of the fixed one of nginx.
-          ip_range: 10.231.57.128/25
+          ip_range: ${NETWORK_PREFIX}.128/25
 
 volumes:
   postgres-data:

@@ -2,32 +2,25 @@ import type { PushBatch } from '@messenger/db/client';
 import type { Deps } from '../../infra/deps';
 import { onlineSessions, presenceRebuilding } from '../presence';
 import { done, later, type Handler, type Outcome } from '../runner/handler';
-import {
-  closeBatch,
-  hasEarlierPending,
-  lastSentAt,
-  setBatchStatus,
-  stillEligible,
-} from './batch.repo';
+import { closeBatch, lastSentAt, setBatchStatus, stillEligible } from './batch.repo';
 import { composePush, dedupKey } from './domain/compose';
 
 const ORDER_WAIT_MS = 250;
 
 /** Why the batch cannot be sent yet, as the time to look again. */
 const waitUntil = async (deps: Deps, batch: PushBatch, now: Date): Promise<Date | null> => {
-  const window = deps.env.PUSH_GROUP_WINDOW_MS;
   if (batch.status === 'open' && now < batch.deliverAfter) return batch.deliverAfter;
   if (await presenceRebuilding(deps)) return new Date(now.getTime() + deps.env.PRESENCE_GRACE_MS);
-  if (await hasEarlierPending(deps.db, batch)) return new Date(now.getTime() + ORDER_WAIT_MS);
-  // Never two pushes for one device and chat within a window, however late the worker.
-  const previous = await lastSentAt(deps.db, batch);
-  const free = previous ? new Date(previous.getTime() + window) : null;
-  return free && free > now ? free : null;
+  return null;
 };
 
 const deliver = async (deps: Deps, batch: PushBatch, now: Date): Promise<Outcome> => {
   const { db } = deps;
-  await closeBatch(db, batch);
+  if (!(await closeBatch(db, batch))) return later(new Date(now.getTime() + ORDER_WAIT_MS));
+  // What was ahead has been sent by now: never two within a window.
+  const previous = await lastSentAt(db, batch);
+  const free = previous && new Date(previous.getTime() + deps.env.PUSH_GROUP_WINDOW_MS);
+  if (free && free > now) return later(free);
   const items = await stillEligible(db, batch, now);
   const online = await onlineSessions(deps, [batch.sessionId]);
   if (items.length === 0 || online.has(batch.sessionId)) {

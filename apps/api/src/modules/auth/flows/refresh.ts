@@ -51,6 +51,7 @@ export const refresh = async (deps: AuthDeps, presented: string | undefined): Pr
   const claims = { userId: outcome.session.userId, sessionId: outcome.session.id };
   return {
     refreshToken: outcome.refreshToken,
+    deviceCookie: null,
     session: {
       accessToken: await tokens.sign(claims, now),
       expiresInSeconds: env.ACCESS_TOKEN_TTL_SECONDS,

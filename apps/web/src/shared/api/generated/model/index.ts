@@ -133,6 +133,7 @@ export * from './filesContentV';
 export * from './filesUploadParams';
 export * from './filesUploadPurpose';
 export * from './healthDtoOutput';
+export * from './healthDtoOutputRedis';
 export * from './historyDtoOutput';
 export * from './historyDtoOutputMessagesItem';
 export * from './historyDtoOutputMessagesItemAttachmentsItem';

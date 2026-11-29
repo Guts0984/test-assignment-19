@@ -5,7 +5,8 @@ import { publicEnv } from '../../../config/env.public';
 import { Button, FormError, inputClass } from '../../../shared/ui/controls';
 import { fileSize } from '../../../shared/lib/format';
 import { draftProblem, toEntry } from '../model/compose';
-import { completeMention, typedMention } from '../model/mention';
+import { completeMention, stepped, typedMention } from '../model/mention';
+import { useMentions } from '../model/useMentions';
 import { Mentions } from './Mentions';
 
 export interface ComposerProps {
@@ -24,10 +25,21 @@ export const Composer = ({ chatId, reply, onCancelReply, group }: ComposerProps)
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const mention = group ? typedMention(text) : null;
+  const [active, setActive] = useState(0);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const typed = group ? typedMention(text) : null;
+  const offered = useMentions(chatId, typed);
+  const names = typed === dismissed ? [] : offered;
+  const chosen = names[Math.min(active, names.length - 1)];
+  // Not on touch screens, where focus would raise the keyboard over what is being read.
+  const focusField = () => {
+    if (window.matchMedia('(pointer: fine)').matches) field.current?.focus();
+  };
 
   const write = (value: string) => {
     setText(value);
+    setActive(0);
+    setDismissed(null);
     void outbox.saveDraft(chatId, value);
   };
   useEffect(() => {
@@ -39,11 +51,8 @@ export const Composer = ({ chatId, reply, onCancelReply, group }: ComposerProps)
       current = false;
     };
   }, [chatId, outbox]);
-  // Ready to type on opening a chat and on choosing Reply. Not on touch screens, where
-  // focus would raise the keyboard over what is being read.
-  useEffect(() => {
-    if (window.matchMedia('(pointer: fine)').matches) field.current?.focus();
-  }, [chatId, reply?.seq]);
+  // Ready to type on opening a chat and on choosing Reply.
+  useEffect(focusField, [chatId, reply?.seq]);
   const paste = (event: ClipboardEvent) => {
     const pasted = Array.from(event.clipboardData.files);
     // Copied cells and documents come with a picture of themselves: the text is meant.
@@ -64,11 +73,33 @@ export const Composer = ({ chatId, reply, onCancelReply, group }: ComposerProps)
     write('');
     setFiles([]);
     onCancelReply();
+    // After the Send button too, the next message can be typed at once.
+    focusField();
     // Stored on the device first; sending happens from there.
     await outbox.put(toEntry(draft, Date.now()));
     flush();
   };
+  const complete = (name: string) => {
+    write(completeMention(text, name));
+    field.current?.focus();
+  };
+  /** Keys that belong to the list of names while it is open. */
+  const mentionKey = (event: KeyboardEvent): boolean => {
+    if (!chosen || event.nativeEvent.isComposing || event.shiftKey) return false;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      setActive(stepped(active, 1, names.length));
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+      setActive(stepped(active, -1, names.length));
+    } else if (event.key === 'Enter' || event.key === 'Tab') complete(chosen);
+    else if (event.key === 'Escape') setDismissed(typed);
+    else return false;
+    return true;
+  };
   const keys = (event: KeyboardEvent) => {
+    if (mentionKey(event)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === 'Escape' && reply && !event.nativeEvent.isComposing) {
       onCancelReply();
       return;
@@ -112,15 +143,8 @@ export const Composer = ({ chatId, reply, onCancelReply, group }: ComposerProps)
         </ul>
       )}
       <FormError message={problem} />
-      {mention !== null && (
-        <Mentions
-          chatId={chatId}
-          typed={mention}
-          onChoose={(name) => {
-            write(completeMention(text, name));
-            field.current?.focus();
-          }}
-        />
+      {names.length > 0 && (
+        <Mentions names={names} active={Math.min(active, names.length - 1)} onChoose={complete} />
       )}
       <div className="flex items-end gap-1">
         <input

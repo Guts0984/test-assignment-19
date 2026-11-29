@@ -75,6 +75,8 @@ export const MessageFeed = ({ chatId, jumpTo, menu, onReact, onSeen }: MessageFe
       if (jumpTo !== undefined) {
         const index = messages.findIndex((m) => m.seq >= jumpTo);
         virtualizer.scrollToIndex(index >= 0 ? index : messages.length - 1, { align: 'center' });
+        // Seen from here the end may be out of sight, with no scrolling to say so.
+        setAway(element.scrollHeight > element.clientHeight && index < messages.length - 1);
         // Everything fits on the screen: there will be no scrolling to notice the end by.
         if (atEnd && element.scrollHeight <= element.clientHeight) {
           stick.current = true;

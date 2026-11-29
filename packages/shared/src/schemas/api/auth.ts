@@ -20,7 +20,11 @@ const RESERVED = new Set([
 
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,32}$/;
 
-export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('enter a valid email address').max(254));
 export const usernameSchema = z
   .string()
   .trim()
@@ -38,7 +42,7 @@ export const registerSchema = z.strictObject({
 export const confirmSchema = z.strictObject({ token: tokenSchema });
 export const loginSchema = z.strictObject({
   email: emailSchema,
-  password: z.string().min(1).max(128),
+  password: z.string().min(1, 'enter your password').max(128),
 });
 export const resetRequestSchema = z.strictObject({ email: emailSchema });
 export const resetConfirmSchema = z.strictObject({ token: tokenSchema, password: passwordSchema });

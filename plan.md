@@ -474,6 +474,7 @@ Root `.env` holds everything; each app's `env.ts` parses only its own. Sensitive
 | `NODE_ENV` | mode | no | `production` | A W F P L S |
 | `LOG_LEVEL` | log level | no | `info` | A W P |
 | `NGINX_PORT` / `API1_PORT` / `API2_PORT` | host ports (api ports for tests) | no | `8080` / `3001` / `3002` | C |
+| `NETWORK_PREFIX` / `APP_IMAGE` | compose network and image name | no | `10.231.57` / `messenger-app` | C |
 | `POSTGRES_USER` / `POSTGRES_DB` | database identity | no | `messenger` | C |
 | `POSTGRES_PASSWORD` | database password | **yes** | — | C |
 | `DATABASE_URL` | connection string | **yes** | — | A W S L |
@@ -501,6 +502,7 @@ Root `.env` holds everything; each app's `env.ts` parses only its own. Sensitive
 | `FILE_MAX_BYTES` | upload limit | no | `20971520` | A F |
 | `FILES_PER_MESSAGE_MAX` | attachments | no | `10` | A |
 | `ORPHAN_UPLOAD_TTL_HOURS` | cleanup | no | `24` | W |
+| `RETENTION_DAYS` / `RETENTION_INTERVAL_MS` | finished jobs, sent pushes, samples | no | `30` / `60000` | W |
 | `PUSH_STUB_URL` | internal stub URL | no | `http://push-stub:4000` | W |
 | `PUSH_STUB_PORT` | stub port | no | `4000` | P C |
 | `PUSH_SIGNING_SECRET` | request HMAC | **yes** | — | W P |
@@ -535,6 +537,8 @@ Root `.env` holds everything; each app's `env.ts` parses only its own. Sensitive
 | `LIMIT_MESSAGES_MAX` / `LIMIT_MESSAGES_WINDOW_S` | per user per chat | no | `20` / `10` | A |
 | `LIMIT_LOGIN_MAX` / `LIMIT_LOGIN_WINDOW_S` | failures per (account, IP) | no | `10` / `900` | A |
 | `LIMIT_LOGIN_ACCOUNT_MAX` | failures per account from unknown IPs | no | `50` | A |
+| `LIMIT_LOGIN_FIRST_MAX` / `LIMIT_LOGIN_ADDRESS_MAX` | first attempts of a new address; failures per address | no | `3` / `300` | A |
+| `LIMIT_RESET_MAX` / `LIMIT_RESET_WINDOW_S` | reset emails per address, window | no | `5` / `3600` | A |
 | `LIMIT_REGISTER_MAX` / `LIMIT_REGISTER_WINDOW_S` | registration per IP | no | `300` / `3600` | A |
 | `LIMIT_INVITE_CREATE_MAX` / `LIMIT_INVITE_CREATE_WINDOW_S` | invites created per user | no | `30` / `3600` | A |
 | `LIMIT_INVITE_JOIN_MAX` / `LIMIT_INVITE_JOIN_WINDOW_S` | joins per user | no | `30` / `600` | A |

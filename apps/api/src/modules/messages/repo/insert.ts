@@ -19,6 +19,8 @@ export interface NewMessage {
 const ownFiles = async (tx: Tx, userId: bigint, ids: readonly number[]): Promise<bigint[]> => {
   if (ids.length === 0) return [];
   const wanted = ids.map(BigInt);
+  // The orphan sweep skips locked rows, so a file cannot vanish before it is attached.
+  await tx.$queryRaw`SELECT 1 FROM files WHERE id = ANY(${wanted}::bigint[]) FOR SHARE`;
   const usable = await tx.storedFile.count({
     where: { id: { in: wanted }, ownerId: userId, purpose: 'attachment' },
   });

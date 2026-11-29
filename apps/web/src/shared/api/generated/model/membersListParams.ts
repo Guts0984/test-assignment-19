@@ -16,4 +16,8 @@ export type MembersListParams = {
    * @maximum 200
    */
   limit?: number;
+  /**
+   * @pattern ^[a-z0-9_]{1,32}$
+   */
+  prefix?: string;
 };

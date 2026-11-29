@@ -17,7 +17,7 @@ export const loadSummary = async ({ db, clock, env }: Deps): Promise<LoadSummary
     FROM delivery_samples WHERE sampled_at > ${since}`;
   const [jobs] = await db.$queryRaw<
     { pending: bigint; failed: bigint; waiting: bigint; due: bigint; push_failed: bigint }[]
-  >`SELECT count(*) FILTER (WHERE status = 'pending') AS pending,
+  >`SELECT count(*) FILTER (WHERE status = 'pending' AND run_at <= ${now}) AS pending,
       count(*) FILTER (WHERE status = 'failed') AS failed,
       count(*) FILTER (WHERE status = 'pending' AND type = 'pushSend') AS waiting,
       count(*) FILTER (WHERE status = 'pending' AND type = 'pushSend' AND run_at <= ${now}) AS due,

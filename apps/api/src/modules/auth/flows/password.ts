@@ -2,16 +2,28 @@ import { enqueueJob } from '@messenger/db/outbox';
 import { hash } from '@node-rs/argon2';
 import type { resetConfirmSchema } from '@messenger/shared/schemas/api/auth';
 import type { z } from 'zod';
-import { apiError } from '../../../common/api-error';
+import { limitRule } from '@messenger/shared/limits/sliding-window';
+import { apiError, isApiError } from '../../../common/api-error';
 import { revokeSessions } from '../repo/sessions.repo';
 import { digest, newToken } from '../secrets';
 import type { AuthDeps } from './deps';
 
 /** Silent for unknown emails. */
 export const requestPasswordReset = async (
-  { db, clock, env }: AuthDeps,
+  { db, clock, env, limiter }: AuthDeps,
   email: string,
 ): Promise<void> => {
+  try {
+    await limiter.take({
+      key: `reset:${digest(email).toString('base64url')}`,
+      rule: limitRule(env.LIMIT_RESET_MAX, env.LIMIT_RESET_WINDOW_S),
+      onFailure: 'closed',
+    });
+  } catch (error) {
+    // No more mail to this address, and the same answer as ever.
+    if (isApiError(error, 'RATE_LIMITED')) return;
+    throw error;
+  }
   const token = newToken();
   const now = await clock.now();
   const expiresAt = new Date(now.getTime() + env.PASSWORD_RESET_TTL_MINUTES * 60_000);

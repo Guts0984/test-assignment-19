@@ -7,7 +7,10 @@ import { createAccount, PASSWORD } from '../attacker/users';
 /** Limits of env/limiter.env, with the per-IP layer off to isolate the required ones. */
 let stack: Stack;
 beforeAll(async () => {
-  stack = await createStack({ profile: 'limiter', env: { IP_LIMITS_ENABLED: 'false' } });
+  stack = await createStack({
+    profile: 'limiter',
+    env: { IP_LIMITS_ENABLED: 'false', LIMIT_LOGIN_ADDRESS_MAX: '80' },
+  });
 });
 afterAll(() => stack.stop());
 
@@ -64,6 +67,52 @@ describe('login limit', () => {
     // The owner gets in from a new address and from the known one.
     expect((await attempt(user.email, PASSWORD, 0, '127.0.0.99')).status).toBe(200);
     expect((await attempt(user.email, PASSWORD, 1, home)).status).toBe(200);
+  });
+
+  it('lets a browser the owner used before in, behind an address strangers spent', async () => {
+    const user = await createAccount(stack);
+    const ip = '127.0.0.140';
+    const owner = stack.client(0, { ip });
+    const credentials = { email: user.email, password: PASSWORD };
+    expect((await owner.post('/api/auth/login', credentials)).status).toBe(200);
+    await burst(10, (n) => attempt(user.email, 'guess guess', n, ip));
+    expectError(await attempt(user.email, PASSWORD, 1, ip), 429, 'RATE_LIMITED');
+    expect((await owner.post('/api/auth/login', credentials)).status).toBe(200);
+    // Someone else's cookie helps nobody.
+    const other = await createAccount(stack);
+    const thief = stack.client(0, { ip: '127.0.0.141' });
+    thief.setCookie('mf_device', owner.cookie('mf_device') ?? '');
+    const tries = [];
+    for (let n = 0; n < 6; n += 1) {
+      tries.push(
+        await thief.post('/api/auth/login', { email: other.email, password: 'nope nope' }),
+      );
+    }
+    expect(count(tries, 401)).toBe(limit('LIMIT_LOGIN_MAX'));
+  });
+
+  it('stops one address trying many accounts, and not another address', async () => {
+    const max = limit('LIMIT_LOGIN_ADDRESS_MAX');
+    const spray = await burst(max + 10, (n) =>
+      attempt(`spray${n}@attack.test`, 'one guess each', n, '127.0.0.150'),
+    );
+    expect(count(spray, 401)).toBe(max);
+    expect(count(spray, 429)).toBe(10);
+    const user = await createAccount(stack);
+    expect((await attempt(user.email, PASSWORD, 0, '127.0.0.151')).status).toBe(200);
+  });
+
+  it('sends only so many reset emails to one address, answering the same', async () => {
+    const user = await createAccount(stack);
+    for (let n = 0; n < 8; n += 1) {
+      const reply = await stack
+        .client(n, { ip: `127.0.0.${160 + n}` })
+        .post('/api/auth/password-reset/request', { email: user.email });
+      expect(reply.status).toBe(202);
+    }
+    expect(await stack.db.emailToken.count({ where: { userId: BigInt(user.id) } })).toBe(
+      limit('LIMIT_RESET_MAX'),
+    );
   });
 
   it('answers the same for unknown accounts', async () => {

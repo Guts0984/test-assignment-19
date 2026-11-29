@@ -8,7 +8,11 @@ export interface Gate {
    * Runs `deliver` after this copy has dropped every member removed up to `epoch`.
    * Deliveries of one chat keep their order.
    */
-  readonly through: (chatId: number, epoch: number, deliver: () => void) => Promise<void>;
+  readonly through: (
+    chatId: number,
+    epoch: number,
+    deliver: () => void | Promise<void>,
+  ) => Promise<void>;
 }
 
 /**
@@ -42,7 +46,7 @@ export const createGate = (
           await evict(chatId);
           seen.set(chatId, epoch);
         }
-        deliver();
+        await deliver();
       }),
   };
 };

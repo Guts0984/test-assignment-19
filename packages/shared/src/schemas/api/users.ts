@@ -29,7 +29,12 @@ export const moderatedUserSchema = userSummarySchema.extend({
 });
 export const moderatedUserListSchema = z.object({ users: z.array(moderatedUserSchema) });
 
-export const healthSchema = z.object({ status: z.literal('ok'), instance: z.string() });
+export const healthSchema = z.object({
+  status: z.literal('ok'),
+  instance: z.string(),
+  /** Sending and syncing work without Redis, so it does not make a copy unhealthy. */
+  redis: z.enum(['up', 'down']),
+});
 
 export type UserSummary = Readonly<z.infer<typeof userSummarySchema>>;
 export type Profile = Readonly<z.infer<typeof profileSchema>>;
