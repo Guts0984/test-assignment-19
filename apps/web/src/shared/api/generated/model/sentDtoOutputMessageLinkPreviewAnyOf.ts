@@ -10,5 +10,4 @@ export type SentDtoOutputMessageLinkPreviewAnyOf = {
   url: string;
   title: string;
   description: SentDtoOutputMessageLinkPreviewAnyOfDescription;
-  hasImage: boolean;
 };

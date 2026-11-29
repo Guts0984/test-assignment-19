@@ -67,6 +67,50 @@ describe('the stack through nginx', () => {
     }
   });
 
+  it('pushes to an offline device through the worker and the push stub', async () => {
+    const [alice, carol] = [await signIn('alice'), await signIn('carol')];
+    const issued = await createClient({ base }).post('/push-stub/tokens');
+    const { token } = issued.body as { token: string };
+    expect((await carol.api.put('/api/devices/current/push-token', { token })).status).toBe(204);
+    const found = await alice.api.get('/api/users?query=carol');
+    const carolId = (found.body as { users: { id: number }[] }).users[0]?.id;
+    const view = await alice.api.post('/api/chats/direct', { userId: carolId });
+    const chatId = (view.body as { chat: { id: number } }).chat.id;
+    await carol.api.del(`/api/chats/${chatId}/mute`);
+    const text = `push ${crypto.randomUUID()}`;
+    await alice.api.post(`/api/chats/${chatId}/messages`, {
+      clientMsgId: crypto.randomUUID(),
+      text,
+    });
+    const stub = createClient({ base: `http://127.0.0.1:${env.PUSH_STUB_PORT}` });
+    const headers = { authorization: `Bearer ${env.PUSH_STUB_ADMIN_TOKEN}` };
+    await poll(
+      async () => (await stub.get('/admin', { headers })).text.includes(text),
+      'the push',
+      30_000,
+    );
+    expect((await stub.get('/')).text).toContain(text);
+    // The stub's page and control endpoint are not published through the proxy.
+    expect((await createClient({ base }).get('/push-stub/')).status).toBe(404);
+  });
+
+  it('sends the registration email to the mail box', async () => {
+    const name = `smoke_${crypto.randomUUID().slice(0, 8)}`;
+    const reply = await createClient({ base }).post('/api/auth/register', {
+      email: `${name}@smoke.test`,
+      username: name,
+      password: 'a long enough password',
+    });
+    expect(reply.status, reply.text).toBe(202);
+    const box = createClient({ base: `http://127.0.0.1:${env.MAILPIT_UI_PORT}` });
+    const query = encodeURIComponent(`to:"${name}@smoke.test"`);
+    await poll(
+      async () => (await box.get(`/api/v1/search?query=${query}`)).text.includes('Confirm'),
+      'the email',
+      30_000,
+    );
+  });
+
   it('refuses a file one byte over the limit with the shared error shape', async () => {
     const alice = await signIn('alice');
     const upload = (bytes: number) =>

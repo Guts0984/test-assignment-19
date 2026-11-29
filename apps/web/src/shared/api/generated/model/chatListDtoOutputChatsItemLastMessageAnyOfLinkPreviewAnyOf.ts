@@ -10,5 +10,4 @@ export type ChatListDtoOutputChatsItemLastMessageAnyOfLinkPreviewAnyOf = {
   url: string;
   title: string;
   description: ChatListDtoOutputChatsItemLastMessageAnyOfLinkPreviewAnyOfDescription;
-  hasImage: boolean;
 };

@@ -10,5 +10,4 @@ export type SearchResultDtoOutputHitsItemMessageLinkPreviewAnyOf = {
   url: string;
   title: string;
   description: SearchResultDtoOutputHitsItemMessageLinkPreviewAnyOfDescription;
-  hasImage: boolean;
 };

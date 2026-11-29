@@ -10,5 +10,4 @@ export type SyncPageDtoOutputChangesItemOneOfOnethreeMessageLinkPreviewAnyOf = {
   url: string;
   title: string;
   description: SyncPageDtoOutputChangesItemOneOfOnethreeMessageLinkPreviewAnyOfDescription;
-  hasImage: boolean;
 };

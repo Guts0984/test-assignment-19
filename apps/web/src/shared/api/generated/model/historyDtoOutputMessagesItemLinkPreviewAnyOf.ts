@@ -10,5 +10,4 @@ export type HistoryDtoOutputMessagesItemLinkPreviewAnyOf = {
   url: string;
   title: string;
   description: HistoryDtoOutputMessagesItemLinkPreviewAnyOfDescription;
-  hasImage: boolean;
 };

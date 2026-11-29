@@ -51,6 +51,11 @@ server {
     proxy_pass http://api;
   }
 
+  # Only token issuing is public; the device page stays on the stub's own port.
+  location = /push-stub/tokens {
+    proxy_pass http://push-stub:4000/tokens;
+  }
+
   location /docs {
     proxy_pass http://api;
   }

@@ -4,6 +4,8 @@ import { Redis } from 'ioredis';
 import { createClient, type Client, type ClientOptions } from './client';
 import { testEnv, type Profile } from './env';
 import { freePort, startProcess, waitForHttp, type Running } from './process';
+import { startPushStub, type PushStub } from './push-stub';
+import { startWorker, type WorkerHandle } from './worker';
 
 export interface Copy {
   readonly url: string;
@@ -30,6 +32,8 @@ export interface Stack {
   /** A client of copy `n` (default 0). */
   readonly client: (copy?: number, options?: Omit<ClientOptions, 'base'>) => Client;
   readonly flushRedis: () => Promise<void>;
+  readonly workers: readonly WorkerHandle[];
+  readonly push: PushStub;
   readonly stop: () => Promise<void>;
 }
 
@@ -63,6 +67,8 @@ const createClockControl = (db: Db): Clock => {
 
 export interface StackOptions {
   readonly copies?: number;
+  /** Worker processes; with any, a private push service is started too. */
+  readonly workers?: number;
   readonly profile?: Profile;
   readonly env?: Record<string, string>;
 }
@@ -103,11 +109,25 @@ export const createStack = async (options: StackOptions = {}): Promise<Stack> =>
       };
     }),
   );
+  const stub = options.workers ? await startPushStub(env) : null;
+  const workerEnv = {
+    ...env,
+    ...(stub ? { PUSH_STUB_URL: stub.url } : {}),
+    // A private mail sink per stack is not needed: tests filter by address.
+  };
+  const workers = await Promise.all(
+    Array.from({ length: options.workers ?? 0 }, () => startWorker(workerEnv)),
+  );
   return {
     db,
     redis,
-    env,
+    env: workerEnv,
     copies,
+    workers,
+    get push() {
+      if (!stub) throw new Error('this stack has no push service');
+      return stub;
+    },
     clock: createClockControl(db),
     client: (copy = 0, settings = {}) => {
       const target = copies[copy % copies.length];
@@ -118,7 +138,9 @@ export const createStack = async (options: StackOptions = {}): Promise<Stack> =>
       await redis.flushall();
     },
     stop: async () => {
+      await Promise.all(workers.map((worker) => worker.kill()));
       await Promise.all(copies.map((copy) => copy.process().stop()));
+      await stub?.stop();
       redis.disconnect();
       await db.$disconnect();
       await database.drop();

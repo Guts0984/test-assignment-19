@@ -2397,6 +2397,97 @@
         "tags": ["reports"]
       }
     },
+    "/api/moderation/jobs": {
+      "get": {
+        "operationId": "operationsJobs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobListDto_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["operations"]
+      }
+    },
+    "/api/moderation/jobs/{jobId}/retry": {
+      "post": {
+        "operationId": "operationsRetry",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "maximum": 9007199254740991,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error with a stable code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["operations"]
+      }
+    },
+    "/api/moderation/load": {
+      "get": {
+        "operationId": "operationsLoad",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadSummaryDto_Output"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["operations"]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "healthHealth",
@@ -3139,12 +3230,9 @@
                                 },
                                 "description": {
                                   "type": ["string", "null"]
-                                },
-                                "hasImage": {
-                                  "type": "boolean"
                                 }
                               },
-                              "required": ["url", "title", "description", "hasImage"],
+                              "required": ["url", "title", "description"],
                               "additionalProperties": false
                             },
                             {
@@ -3596,12 +3684,9 @@
                           },
                           "description": {
                             "type": ["string", "null"]
-                          },
-                          "hasImage": {
-                            "type": "boolean"
                           }
                         },
-                        "required": ["url", "title", "description", "hasImage"],
+                        "required": ["url", "title", "description"],
                         "additionalProperties": false
                       },
                       {
@@ -4136,12 +4221,9 @@
                         },
                         "description": {
                           "type": ["string", "null"]
-                        },
-                        "hasImage": {
-                          "type": "boolean"
                         }
                       },
-                      "required": ["url", "title", "description", "hasImage"],
+                      "required": ["url", "title", "description"],
                       "additionalProperties": false
                     },
                     {
@@ -4479,12 +4561,9 @@
                       },
                       "description": {
                         "type": ["string", "null"]
-                      },
-                      "hasImage": {
-                        "type": "boolean"
                       }
                     },
-                    "required": ["url", "title", "description", "hasImage"],
+                    "required": ["url", "title", "description"],
                     "additionalProperties": false
                   },
                   {
@@ -5032,12 +5111,9 @@
                                 },
                                 "description": {
                                   "type": ["string", "null"]
-                                },
-                                "hasImage": {
-                                  "type": "boolean"
                                 }
                               },
-                              "required": ["url", "title", "description", "hasImage"],
+                              "required": ["url", "title", "description"],
                               "additionalProperties": false
                             },
                             {
@@ -5707,12 +5783,9 @@
                                 },
                                 "description": {
                                   "type": ["string", "null"]
-                                },
-                                "hasImage": {
-                                  "type": "boolean"
                                 }
                               },
-                              "required": ["url", "title", "description", "hasImage"],
+                              "required": ["url", "title", "description"],
                               "additionalProperties": false
                             },
                             {
@@ -6170,12 +6243,9 @@
                             },
                             "description": {
                               "type": ["string", "null"]
-                            },
-                            "hasImage": {
-                              "type": "boolean"
                             }
                           },
-                          "required": ["url", "title", "description", "hasImage"],
+                          "required": ["url", "title", "description"],
                           "additionalProperties": false
                         },
                         {
@@ -6442,6 +6512,147 @@
           }
         },
         "required": ["reports"],
+        "additionalProperties": false
+      },
+      "JobListDto_Output": {
+        "type": "object",
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "type": {
+                  "type": "string"
+                },
+                "attempts": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "lastError": {
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": ["id", "type", "attempts", "lastError", "createdAt"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["jobs"],
+        "additionalProperties": false
+      },
+      "LoadSummaryDto_Output": {
+        "type": "object",
+        "properties": {
+          "windowMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "messagesLastMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "messagesPerMinute": {
+            "type": "number",
+            "minimum": 0
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "samples": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "p50Ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "p95Ms": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["samples", "p50Ms", "p95Ms"],
+            "additionalProperties": false
+          },
+          "pushQueue": {
+            "type": "object",
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "due": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["waiting", "due", "failed"],
+            "additionalProperties": false
+          },
+          "jobs": {
+            "type": "object",
+            "properties": {
+              "pending": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["pending", "failed"],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "windowMinutes",
+          "messagesLastMinute",
+          "messagesPerMinute",
+          "delivery",
+          "pushQueue",
+          "jobs"
+        ],
         "additionalProperties": false
       },
       "HealthDto_Output": {

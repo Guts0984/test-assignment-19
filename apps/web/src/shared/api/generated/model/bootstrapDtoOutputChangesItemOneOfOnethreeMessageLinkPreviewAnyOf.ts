@@ -10,5 +10,4 @@ export type BootstrapDtoOutputChangesItemOneOfOnethreeMessageLinkPreviewAnyOf = 
   url: string;
   title: string;
   description: BootstrapDtoOutputChangesItemOneOfOnethreeMessageLinkPreviewAnyOfDescription;
-  hasImage: boolean;
 };

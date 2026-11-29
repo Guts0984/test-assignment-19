@@ -11,7 +11,7 @@ trap cleanup EXIT
 git -C "$root" worktree add --detach "$work/src" HEAD >/dev/null
 cd "$work/src"
 cp .env.example .env
-docker compose up -d --wait postgres redis minio
+docker compose up -d --wait postgres redis minio mail
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm lint

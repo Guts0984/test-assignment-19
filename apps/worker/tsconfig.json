@@ -1,1 +1,5 @@
-{ "extends": "../../tsconfig.base.json", "include": ["src"] }
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "experimentalDecorators": true, "emitDecoratorMetadata": true },
+  "include": ["src", "test", "vitest.config.ts"]
+}

@@ -15,6 +15,7 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | `AI:` | `apps/api/test/integration/` | real Nest app, Postgres, Redis, MinIO |
 | `AA:` | `apps/api/test/adversarial/` | two real `api` processes, real worker, push stub, mail box |
 | `W:` | `apps/worker/test/` | worker integration |
+| `PS:` | `services/push-stub/test/` | push stub over real HTTP |
 | `WU:` | `apps/web/src/` | web `model`/`lib` and sync engine tests |
 | `ST:` | `tests/stack/` | full compose stack through nginx, chaos, load |
 | `E:` | `tests/e2e/` | Playwright, one browser context per device |
@@ -35,11 +36,11 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | K-03 | Redis 7: Socket.IO adapter between `api` copies | B6 | `AA:realtime` (cross-copy delivery < 1 s) |
 | K-04 | Redis 7: online presence and typing | B6 | `AA:presence-typing` |
 | K-05 | Redis 7: limiter counters | B4 | `AA:message-limit`, `AA:ip-limit` |
-| K-06 | BullMQ: big-group fan-out | B7 | `W:fanout`, `ST:worker-kill` |
+| K-06 | BullMQ: big-group fan-out | B7 | `AA:push-once`, `ST:worker-kill` |
 | K-07 | BullMQ: push notifications | B7 | `AA:push-once` |
-| K-08 | BullMQ: link previews and image previews | B7 | `AA:link-preview`, `W:image-preview` |
-| K-09 | BullMQ: file deletion | B7 | `W:file-delete` |
-| K-10 | BullMQ: emails | B7 | `W:email`, `AI:auth-email` |
+| K-08 | BullMQ: link previews and image previews | B7 | `AA:link-preview`, `AA:jobs` |
+| K-09 | BullMQ: file deletion | B7 | `AA:jobs` |
+| K-10 | BullMQ: emails | B7 | `AA:jobs`, `AI:auth` |
 | K-11 | Losing Redis data loses no message | B7, B9 | `ST:flushall` |
 | K-12 | `apps/api`: NestJS REST + OpenAPI (`@nestjs/swagger`) + Socket.IO (`@nestjs/websockets`) | B4, B6 | `AI:openapi`, `AA:realtime` |
 | K-13 | Two `api` copies behind nginx in compose | B6 | `ST:smoke` (both instance ids answer through nginx) |
@@ -103,10 +104,10 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | SD-02 | 10 000 000 messages over 2 years, some with edits, deletes, reactions and placeholder files | B3 | `pnpm verify:seed` |
 | SD-03 | One group with 10 000 members and 1 000 000 messages | B3 | `pnpm verify:seed` |
 | SD-04 | Demo users with dozens of unread chats, muted chats, blocks, several devices; logins in README | B3, B11 | `pnpm verify:seed`, `ST:smoke` (demo login) |
-| PS-01 | Push stub is a separate compose service; verifies signatures | B7 | `W:push-stub` (bad, missing, stale signature) |
-| PS-02 | Stub page per device: arrival time, text, chat number | B7 | `W:push-stub`, `E:muted-mention` (reads the page) |
+| PS-01 | Push stub is a separate compose service; verifies signatures | B7 | `PS:push-stub` (bad, missing, stale signature) |
+| PS-02 | Stub page per device: arrival time, text, chat number | B7 | `PS:push-stub`, `E:muted-mention` (reads the page) |
 | PS-03 | Stub issues device tokens for the web client | B7, B8 | `AA:devices` (forged token rejected), `E:muted-mention` |
-| PS-04 | Chaos switch in `.env`: every 5th push gets 500 or timeout; some tokens suddenly invalid; sometimes 10 s delay | B7 | `W:push-stub`, `ST:push-chaos` |
+| PS-04 | Chaos switch in `.env`: every 5th push gets 500 or timeout; some tokens suddenly invalid; sometimes 10 s delay | B7 | `PS:push-stub`, `ST:push-chaos` |
 | LD-01 | `pnpm load`: N virtual users × M devices writing, reading, going offline and returning | B9 | `SC:load` |
 | LD-02 | Ends by checking every device's state equals the server | B9 | `SC:load` exit code; `W:load-compare` proves the comparator fails on a seeded mismatch |
 
@@ -150,7 +151,7 @@ Each scenario is one function. `AA:` runs it ≥ 20 iterations under concurrency
 | DL-09 | 1 000 000-message feed scrolls up smoothly: paged, only visible rows in DOM | B8 | `E:feed-virtualized` (DOM node bound, anchor stability, long-task budget) |
 | DL-10 | A message sent offline survives a tab reload and is sent on reconnect | B8 | `E:offline-send` |
 | DL-11 | Forms show errors next to fields | B8 | `E:forms` |
-| DL-12 | Moderator page: reports, bans, failed jobs, load summary (messages/min, delivery latency, push queue) | B7, B8 | `AI:metrics`, `E:moderator` |
+| DL-12 | Moderator page: reports, bans, failed jobs, load summary (messages/min, delivery latency, push queue) | B7, B8 | `AA:jobs`, `E:moderator` |
 | DL-13 | e2e: two devices of one user + peer: message, reply, reaction, read; counters converge on all three | B10 | `E:two-devices` |
 | DL-14 | e2e: offline device, then edits, deletes, new messages in group, reconnect → state matches | B10 | `E:offline-sync` |
 | DL-15 | e2e: offline message → reload → online → sent once | B10 | `E:offline-send` |
@@ -309,6 +310,11 @@ Language (A-01): only `ASSIGNMENT.md` is Russian; plan, README, docs, code, comm
 | A-63 | Each copy re-checks its connections' sessions against Postgres on every heartbeat, so a revocation holds even if the cross-copy notice was lost |
 | A-64 | nginx has a fixed address (`10.231.57.10`), the only proxy whose `X-Forwarded-For` the api honors; dynamic container addresses use the other half of the subnet |
 | A-65 | Socket client events are limited to 30 per second per connection; frames over 16 KB close the connection |
+| A-66 | Link previews are title and description only; "image previews" are WebP thumbnails of uploaded images. Fetched pages never cause a second request |
+| A-67 | A job is claimed by a lease in Postgres (real time, not the substituted clock); BullMQ's lock and stall check use the same duration |
+| A-68 | A push is sent only if the message is still eligible at send time; a read on another device does not cancel it. Pushes of one device and chat leave in order, at least one window apart |
+| A-69 | A message that no api copy delivered live (`emitted:` key absent) makes the worker send a sync hint |
+| A-70 | The push stub keeps shown keys and invalid tokens in an append-only file; its device page is published on a local port only, and nginx exposes just token issuing |
 
 ## 4. Architecture
 
@@ -571,7 +577,7 @@ Assets: messages, files, membership, sessions, push tokens, unread state. Attack
 | T23 | Mass assignment | `senderId, seq, version, chatId, role, isModerator, createdAt, deletedAt, uses, state` | G | strict zod objects | `AA:mass-assignment` |
 | T24 | Uploads | > 20 MB; MIME spoof; HTML/SVG script; path traversal name; image bomb | G | caps, sniffing, attachment + nosniff, server keys, pixel limit | `AA:files`, `ST:upload-413` |
 | T25 | SSRF | Preview of loopback, private, link-local, metadata, IPv6, service names, redirect, DNS rebinding, huge or slow body | G | resolve-and-pin, per-hop check, caps | `AA:ssrf` |
-| T26 | XSS | `<script>`, `javascript:` in text, names, titles, file names, push page | G | text rendering, link sanitiser, CSP, escaped stub page | `E:xss`, `W:push-stub` |
+| T26 | XSS | `<script>`, `javascript:` in text, names, titles, file names, push page | G | text rendering, link sanitiser, CSP, escaped stub page | `E:xss`, `PS:push-stub` |
 | T27 | Limits | > 20 msgs/10 s in parallel across copies; resend abuse | F | atomic Lua sliding window | `AA:message-limit` |
 | T28 | Limits | Bypass slow mode with parallel sends or Redis flush | G F | Postgres enforcement | `AA:slow-mode` |
 | T29 | Limits | Login brute force, mass registration, invite spam | F | required limits + `Retry-After` | `AA:auth-limit` |
@@ -580,7 +586,7 @@ Assets: messages, files, membership, sessions, push tokens, unread state. Attack
 | T32 | Per-IP | Distributed failed logins to lock victim out | F | known-IP exemption | `AA:auth-limit` |
 | T33 | Per-IP | Socket handshake flood drops others | F | per-IP handshake limit, live sockets untouched | `ST:handshake-flood` |
 | T34 | Flood | Typing, delivery-ack, subscribe event floods; oversized socket frames | F G | per-socket throttles, `maxHttpBufferSize` | `AA:socket-abuse` |
-| T35 | Push | Forged token; register another device's token; bad stub signature | O G | signed tokens, one owner, HMAC + timestamp | `AA:devices`, `W:push-stub` |
+| T35 | Push | Forged token; register another device's token; bad stub signature | O G | signed tokens, one owner, HMAC + timestamp | `AA:devices`, `PS:push-stub` |
 | T36 | Unread | Move marker backwards or beyond `last_seq`; mark others' | G | `GREATEST`/`LEAST`, own row only | `AA:unread-race` |
 | T37 | Privacy | Hidden last seen leaks via profile, events, lists | N G | one serializer | `AA:last-seen` |
 | T38 | Input | Empty/huge/zero-width text, bad ids, fractional or huge numbers, `__proto__`, malformed JSON, wrong content type, SQL/tsquery syntax, NUL bytes, invalid UTF-8 | any | zod, parameterised SQL, global filter | `AA:input` |
@@ -646,7 +652,7 @@ README sections (DL-18..26) plus demo logins are written in B11 and checked by `
 - [x] B4 api core
 - [x] B5 chats, messages, sync, search, files
 - [x] B6 realtime and two copies
-- [ ] B7 worker, push stub, mail
+- [x] B7 worker, push stub, mail
 - [ ] B8 web
 - [ ] B9 load and performance
 - [ ] B10 cross-stack and e2e

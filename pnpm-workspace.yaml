@@ -12,3 +12,4 @@ onlyBuiltDependencies:
   - '@swc/core'
 ignoredBuiltDependencies:
   - '@scarf/scarf'
+  - msgpackr-extract

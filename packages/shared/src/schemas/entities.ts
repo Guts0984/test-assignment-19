@@ -19,7 +19,6 @@ export const linkPreviewSchema = z.object({
   url: z.string(),
   title: z.string(),
   description: z.string().nullable(),
-  hasImage: z.boolean(),
 });
 
 export const replyPreviewSchema = z.object({

@@ -99,6 +99,18 @@ services:
       timeout: 3s
       retries: 30
 
+  # Catches every email; read them in its web interface.
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - '127.0.0.1:${SMTP_PORT}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   # Applies migrations, then seeds an empty database, then exits.
   migrate:
     <<: *app
@@ -130,6 +142,56 @@ services:
     ports:
       - '127.0.0.1:${API2_PORT}:3000'
 
+  # Run more copies with: docker compose up --scale worker=3
+  worker:
+    <<: *app
+    command: ['node', 'apps/worker/dist/main.js']
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      S3_ENDPOINT: http://minio:9000
+      PUSH_STUB_URL: http://push-stub:4000
+      SMTP_HOST: mail
+      SMTP_PORT: '1025'
+      NODE_ENV: ${NODE_ENV}
+      CLOCK_MODE: ${CLOCK_MODE}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      push-stub:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+
+  push-stub:
+    <<: *app
+    command: ['node', 'services/push-stub/dist/main.js']
+    env_file: .env
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PUSH_STUB_PORT: '4000'
+      PUSH_STUB_DATA_DIR: /data
+      PUSH_STUB_CHAOS: ${PUSH_STUB_CHAOS}
+    ports:
+      # The device page shows message texts: local access only.
+      - '127.0.0.1:${PUSH_STUB_PORT}:4000'
+    volumes:
+      - push-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:4000/health')
+          .then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
   nginx:
     image: nginx:1.27-alpine
     environment:
@@ -148,6 +210,8 @@ services:
       default:
         ipv4_address: 10.231.57.10
     depends_on:
+      push-stub:
+        condition: service_healthy
       api1:
         condition: service_healthy
       api2:
@@ -171,3 +235,4 @@ networks:
 volumes:
   postgres-data:
   minio-data:
+  push-data:

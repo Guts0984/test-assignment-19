@@ -277,6 +277,7 @@ model OutboxJob {
   lastError String? @map("last_error")
   createdAt DateTime @map("created_at") @db.Timestamptz(6)
   finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  enqueuedAt DateTime? @map("enqueued_at") @db.Timestamptz(6)
   @@map("outbox")
 }
 

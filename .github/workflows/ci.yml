@@ -38,7 +38,7 @@ jobs:
           cache: pnpm
       - run: cp .env.example .env
       - name: Start backing services
-        run: docker compose up -d --wait postgres redis minio
+        run: docker compose up -d --wait postgres redis minio mail
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - name: Service logs
