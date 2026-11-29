@@ -1,0 +1,61 @@
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      '';
+}
+
+# Websocket only, so no stickiness: any copy can serve any connection.
+upstream api {
+  server api1:3000;
+  server api2:3000;
+  keepalive 64;
+}
+
+server {
+  listen 80 backlog=8192;
+
+  client_max_body_size ${API_BODY_LIMIT_BYTES};
+  proxy_http_version 1.1;
+  proxy_set_header Host $http_host;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection $connection_upgrade;
+  # Replaced, never appended: a client cannot choose the address the api sees.
+  proxy_set_header X-Forwarded-For $remote_addr;
+  proxy_set_header X-Forwarded-Proto $scheme;
+
+  # The shared error shape for what nginx refuses on its own.
+  error_page 413 @too_large;
+  error_page 502 504 @unavailable;
+
+  location @too_large {
+    default_type application/json;
+    return 413 '{"error":{"code":"PAYLOAD_TOO_LARGE","message":"The request is too large"}}';
+  }
+
+  location @unavailable {
+    default_type application/json;
+    return 503 '{"error":{"code":"SERVICE_UNAVAILABLE","message":"The service is temporarily unavailable"}}';
+  }
+
+  location = /api/files {
+    client_max_body_size ${FILE_MAX_BYTES};
+    proxy_request_buffering off;
+    proxy_pass http://api;
+  }
+
+  location /api/ {
+    proxy_pass http://api;
+  }
+
+  location /socket.io/ {
+    proxy_read_timeout 1h;
+    proxy_pass http://api;
+  }
+
+  location /docs {
+    proxy_pass http://api;
+  }
+
+  location / {
+    return 404;
+  }
+}

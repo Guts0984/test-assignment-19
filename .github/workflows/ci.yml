@@ -52,12 +52,20 @@ jobs:
       SEED_PROFILE: small
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
       - run: cp .env.example .env
-      - run: docker compose up -d --wait postgres redis minio
-      - name: Migrate and seed an empty database
-        run: docker compose run --build --rm migrate
+      - name: Start the whole stack on empty volumes
+        run: docker compose up --build -d --wait --wait-timeout 600
       - name: Verify the seed
         run: docker compose run --rm migrate node scripts/seed/dist/verify/main.js
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:libs
+      - name: Tests through nginx against both api copies
+        run: pnpm test:stack
       - name: Service logs
         if: failure()
         run: docker compose logs --tail 300

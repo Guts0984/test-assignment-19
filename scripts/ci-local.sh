@@ -3,7 +3,11 @@
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
-trap 'git -C "$root" worktree remove --force "$work/src" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+cleanup() {
+  git -C "$root" worktree remove --force "$work/src" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 git -C "$root" worktree add --detach "$work/src" HEAD >/dev/null
 cd "$work/src"
 cp .env.example .env
@@ -14,5 +18,11 @@ pnpm lint
 pnpm verify:env
 pnpm client:check
 pnpm test
-SEED_PROFILE=small docker compose -p messenger-ci -f docker-compose.yml config -q
+# The whole stack on empty volumes, as a fresh machine would start it. The development
+# project is stopped first: both use the same ports and network.
+docker compose down >/dev/null 2>&1
+stack() { SEED_PROFILE=small docker compose -p messenger-ci "$@"; }
+trap 'stack down -v >/dev/null 2>&1 || true; cleanup' EXIT
+stack up --build -d --wait --wait-timeout 600
+pnpm test:stack
 echo "ci:local passed for $(git rev-parse --short HEAD)"

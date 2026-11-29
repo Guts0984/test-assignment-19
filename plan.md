@@ -305,6 +305,10 @@ Language (A-01): only `ASSIGNMENT.md` is Russian; plan, README, docs, code, comm
 | A-59 | A new membership period carries `joinedSeq`; a device that sees it change drops that chat's cached messages and reloads, since changes during the absence were never sent to it |
 | A-60 | Uploads are the raw file body (`application/octet-stream`), not multipart; the type comes from the content |
 | A-61 | Read markers in a feed are chat events only in chats of at most 50; a reader's own devices learn the marker from the user-scoped unread change |
+| A-62 | Presence is recomputed on each heartbeat and sent to watchers of this copy, not announced by events, so it stays correct when a copy dies or Redis is wiped |
+| A-63 | Each copy re-checks its connections' sessions against Postgres on every heartbeat, so a revocation holds even if the cross-copy notice was lost |
+| A-64 | nginx has a fixed address (`10.231.57.10`), the only proxy whose `X-Forwarded-For` the api honors; dynamic container addresses use the other half of the subnet |
+| A-65 | Socket client events are limited to 30 per second per connection; frames over 16 KB close the connection |
 
 ## 4. Architecture
 
@@ -641,7 +645,7 @@ README sections (DL-18..26) plus demo logins are written in B11 and checked by `
 - [x] B3 seed (full seed: 177 s, 4.9 GB, 41/41 checks)
 - [x] B4 api core
 - [x] B5 chats, messages, sync, search, files
-- [ ] B6 realtime and two copies
+- [x] B6 realtime and two copies
 - [ ] B7 worker, push stub, mail
 - [ ] B8 web
 - [ ] B9 load and performance

@@ -57,7 +57,7 @@ describe('20 messages per 10 s per user and chat', () => {
     await send(a, chatId, 'after the flush');
   });
 
-  it('keeps messages flowing without Redis', async () => {
+  it('keeps creating chats and sending without Redis, promptly', async () => {
     const offline = await createStack({ copies: 1, env: { REDIS_URL: 'redis://127.0.0.1:1' } });
     try {
       // Sign-in is refused without Redis, so the session is made through the database.
@@ -70,9 +70,12 @@ describe('20 messages per 10 s per user and chat', () => {
       const token = await tokens.sign({ userId: BigInt(user.id), sessionId: session.id }, now);
       const api = offline.client().as(token);
       const device = { user, sessionId: Number(session.id), token, api };
+      const started = performance.now();
       const chatId = await createGroup(device, []);
       for (let n = 0; n < 25; n += 1) await send(device, chatId, `${n}`);
       expect((await api.get('/api/sync?cursor=0')).status).toBe(200);
+      expect((await api.del(`/api/devices/${device.sessionId}`)).status).toBe(204);
+      expect(performance.now() - started).toBeLessThan(10_000);
     } finally {
       await offline.stop();
     }

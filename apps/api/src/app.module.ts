@@ -15,6 +15,7 @@ import { InvitesModule } from './modules/invites/invites.module';
 import { MembersModule } from './modules/members/members.module';
 import { MessagesModule } from './modules/messages/messages.module';
 import { ReadsModule } from './modules/reads/reads.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
 import { SearchModule } from './modules/search/search.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { DevicesModule } from './modules/devices/devices.module';
@@ -42,6 +43,7 @@ export class AppModule {
         SyncModule,
         SearchModule,
         FilesModule,
+        RealtimeModule,
         ModerationModule,
         MetricsModule,
       ],

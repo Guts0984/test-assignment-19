@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { jsonBody } from './common/json-body';
 import type { Env } from './config/env.schema';
+import { RedisIoAdapter } from './infra/socket-adapter';
 import { buildDocument } from './openapi/document';
 
 const LOG_LEVELS = {
@@ -34,6 +35,7 @@ export const createApp = async (env: Env): Promise<NestExpressApplication> => {
     origin: env.CORS_ALLOWED_ORIGINS.split(',').map((origin) => origin.trim()),
     credentials: true,
   });
+  app.useWebSocketAdapter(new RedisIoAdapter(app, env));
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
   SwaggerModule.setup('docs', app, () => buildDocument(app));

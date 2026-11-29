@@ -1,0 +1,14 @@
+{
+  "name": "@messenger/stack",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test:stack": "vitest run"
+  },
+  "dependencies": {
+    "@messenger/shared": "workspace:*",
+    "socket.io-client": "4.8.4",
+    "zod": "4.6.7"
+  }
+}

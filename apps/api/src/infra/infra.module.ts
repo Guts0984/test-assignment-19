@@ -13,18 +13,18 @@ import type { Redis } from 'ioredis';
 import type { Env } from '../config/env.schema';
 import { createLimiter } from './limiter';
 import { createRedis, whenReady } from './redis';
-import type { Publisher } from './publisher';
-import type { SessionEvents } from './session-events';
-import { CLOCK, DB, ENV, LIMITER, PUBLISHER, REDIS, SESSION_EVENTS, STORAGE } from './tokens';
-
-const noSessionEvents: SessionEvents = { revoked: () => Promise.resolve() };
-const silentPublisher: Publisher = {
-  toChat: () => undefined,
-  hintChat: () => undefined,
-  hintUser: () => undefined,
-  joined: () => Promise.resolve(),
-  removed: () => Promise.resolve(),
-};
+import { createRealtimeSlot, type RealtimeSlot } from './late-bound';
+import {
+  CLOCK,
+  DB,
+  ENV,
+  LIMITER,
+  PUBLISHER,
+  REALTIME_SLOT,
+  REDIS,
+  SESSION_EVENTS,
+  STORAGE,
+} from './tokens';
 
 @Global()
 @Module({})
@@ -57,8 +57,17 @@ export class InfraModule implements OnApplicationShutdown {
           inject: [REDIS, CLOCK],
           useFactory: (redis: Redis, clock: Clock) => createLimiter(redis, clock),
         },
-        { provide: SESSION_EVENTS, useValue: noSessionEvents },
-        { provide: PUBLISHER, useValue: silentPublisher },
+        { provide: REALTIME_SLOT, useFactory: createRealtimeSlot },
+        {
+          provide: SESSION_EVENTS,
+          inject: [REALTIME_SLOT],
+          useFactory: (slot: RealtimeSlot) => slot.sessions,
+        },
+        {
+          provide: PUBLISHER,
+          inject: [REALTIME_SLOT],
+          useFactory: (slot: RealtimeSlot) => slot.publisher,
+        },
         {
           provide: STORAGE,
           useFactory: async () => {
@@ -75,7 +84,7 @@ export class InfraModule implements OnApplicationShutdown {
           },
         },
       ],
-      exports: [ENV, DB, CLOCK, REDIS, LIMITER, SESSION_EVENTS, PUBLISHER, STORAGE],
+      exports: [ENV, DB, CLOCK, REDIS, LIMITER, REALTIME_SLOT, SESSION_EVENTS, PUBLISHER, STORAGE],
     };
   }
 
