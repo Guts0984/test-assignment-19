@@ -6,7 +6,8 @@ import { ZodResponse } from 'nestjs-zod';
 import { apiError } from '../../common/api-error';
 import { CurrentAuth, type Auth } from '../../common/auth';
 import { IpLimit } from '../../common/ip-limit.guard';
-import { CLOCK, DB } from '../../infra/tokens';
+import type { Publisher } from '../../infra/publisher';
+import { CLOCK, DB, PUBLISHER } from '../../infra/tokens';
 import { readMe } from '../auth/repo/me.repo';
 import {
   MeDto,
@@ -24,6 +25,7 @@ export class UsersController {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(PUBLISHER) private readonly publisher: Publisher,
   ) {}
 
   @Get('me')
@@ -36,6 +38,7 @@ export class UsersController {
   @ZodResponse({ status: 200, type: MeDto })
   async updateMe(@CurrentAuth() auth: Auth, @Body() body: UpdateMeDto) {
     await setHideLastSeen(this.db, auth.userId, body.hideLastSeen, await this.clock.now());
+    this.publisher.hintUser(Number(auth.userId));
     return readMe(this.db, auth.userId);
   }
 

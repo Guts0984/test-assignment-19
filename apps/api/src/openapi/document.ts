@@ -28,6 +28,8 @@ export const buildDocument = (app: INestApplication): OpenAPIObject => {
   const config = new DocumentBuilder()
     .setTitle('Messenger API')
     .setVersion('1.0')
+    // Zod schemas are JSON Schema 2020-12, which OpenAPI 3.1 uses.
+    .setOpenAPIVersion('3.1.0')
     .addBearerAuth()
     .addSecurityRequirements('bearer')
     .build();

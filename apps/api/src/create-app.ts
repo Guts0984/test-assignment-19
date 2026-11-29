@@ -18,7 +18,7 @@ const LOG_LEVELS = {
 } as const;
 
 /** Routes whose body is not JSON. */
-export const RAW_BODY_PATHS: readonly string[] = [];
+export const RAW_BODY_PATHS: readonly string[] = ['/api/files'];
 
 export const createApp = async (env: Env): Promise<NestExpressApplication> => {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(env), {

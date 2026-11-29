@@ -5,3 +5,5 @@ export const CLOCK = Symbol('CLOCK');
 export const REDIS = Symbol('REDIS');
 export const LIMITER = Symbol('LIMITER');
 export const SESSION_EVENTS = Symbol('SESSION_EVENTS');
+export const PUBLISHER = Symbol('PUBLISHER');
+export const STORAGE = Symbol('STORAGE');

@@ -5,7 +5,8 @@ import { ApiTags } from '@nestjs/swagger';
 import { ZodResponse } from 'nestjs-zod';
 import { apiError } from '../../common/api-error';
 import { CurrentAuth, type Auth } from '../../common/auth';
-import { CLOCK, DB } from '../../infra/tokens';
+import type { Publisher } from '../../infra/publisher';
+import { CLOCK, DB, PUBLISHER } from '../../infra/tokens';
 import { BlockListDto, BlockParamDto } from './dto/blocks.dto';
 import { listBlocked, setBlocked } from './repo/blocks.repo';
 
@@ -15,6 +16,7 @@ export class BlocksController {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(PUBLISHER) private readonly publisher: Publisher,
   ) {}
 
   @Get()
@@ -43,5 +45,6 @@ export class BlocksController {
       throw apiError('NOT_FOUND');
     }
     await setBlocked(this.db, auth.userId, target, blocked, await this.clock.now());
+    this.publisher.hintUser(Number(auth.userId));
   }
 }

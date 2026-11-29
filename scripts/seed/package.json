@@ -9,9 +9,9 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1178.0",
     "@messenger/db": "workspace:*",
     "@messenger/shared": "workspace:*",
+    "@messenger/storage": "workspace:*",
     "@node-rs/argon2": "2.2.2",
     "pg": "8.23.1",
     "pg-copy-streams": "6.0.6",

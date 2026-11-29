@@ -58,18 +58,18 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | --- | --- | --- | --- |
 | U-01 | Register by email, choose username; sign in on several devices; list devices; end any | B4, B8 | `AI:auth`, `AA:devices`, `E:auth-devices` |
 | U-02 | Find a person by username and write to them; block a user | B4, B5, B8 | `AI:users`, `AA:block`, `E:direct-chat` |
-| U-03 | Create a group; invite by link (expiry and use limit) or add directly | B5, B8 | `AA:invite-limit`, `AI:groups`, `E:group-invite` |
-| U-04a | Write text, reply, forward | B5, B8 | `AI:messages`, `AA:idor` (forward), `E:direct-chat` |
-| U-04b | `@username` mentions and reactions | B5, B8 | `AI:mentions`, `AI:reactions`, `E:two-devices` |
+| U-03 | Create a group; invite by link (expiry and use limit) or add directly | B5, B8 | `AA:invite-limit`, `AI:chats`, `E:group-invite` |
+| U-04a | Write text, reply, forward | B5, B8 | `AI:chats`, `AA:idor` (forward), `E:direct-chat` |
+| U-04b | `@username` mentions and reactions | B5, B8 | `AI:chats`, `AI:chats`, `E:two-devices` |
 | U-04c | Attach images and files up to 20 MB | B5, B8 | `AA:files` (20 MB ok, +1 byte 413), `E:attachments` |
 | U-04d | A link in text gets a preview | B7, B8 | `AA:link-preview`, `E:attachments` |
-| U-05 | Edit own message; delete for me or for everyone (everyone: within 48 h) | B5, B8 | `AA:edit-delete`, `AA:delete-window`, `E:edit-delete` |
-| U-06 | Chat list with last message, per-chat and total unread; in DMs and groups ≤ 50 see who read a message | B5, B8 | `AI:chat-list`, `AI:readers` (50 and 51), `E:two-devices` |
+| U-05 | Edit own message; delete for me or for everyone (everyone: within 48 h) | B5, B8 | `AA:edit-delete`, `AA:edit-delete`, `E:edit-delete` |
+| U-06 | Chat list with last message, per-chat and total unread; in DMs and groups ≤ 50 see who read a message | B5, B8 | `AI:chats`, `AI:chats` (50 and 51), `E:two-devices` |
 | U-07 | See who is online and typing; can hide "last seen" | B6, B8 | `AA:presence-typing`, `AA:last-seen`, `E:presence` |
 | U-08 | Mute a chat forever or for 8 h; mentions still arrive | B5, B7, B8 | `AA:push-rules`, `E:muted-mention` |
 | U-09 | Search messages across all own chats | B5, B8 | `AI:search`, `AA:idor`, `E:search` |
 | U-10 | Write offline: shown as "sending", sent when the network returns | B8 | `WU:features/send`, `E:offline-send` |
-| O-01 | Owner/admins change group name and photo, appoint admins, remove members, pin messages | B5, B8 | `AI:groups`, `AA:roles`, `AA:admin-race`, `E:group-admin` |
+| O-01 | Owner/admins change group name and photo, appoint admins, remove members, pin messages | B5, B8 | `AI:chats`, `AA:roles`, `AA:roles`, `E:group-admin` |
 | O-02 | Owner/admins delete others' messages for everyone | B5, B8 | `AA:roles`, `E:group-admin` |
 | O-03 | Owner/admins decide whether new members see earlier history | B5, B8 | `AA:history-visibility`, `E:group-admin` |
 | O-04 | Slow mode: one member writes at most once per N seconds | B5, B8 | `AA:slow-mode`, `E:group-admin` |
@@ -85,7 +85,7 @@ Blocks `B1`–`B11` are defined in [section 8](#8-commit-plan). Test path prefix
 | R-03 | Sync: per-user change stream with growing number (messages, edits, deletes, reactions, reads, membership, settings); device sends last number, gets everything after; > 30 days or > 50 000 changes behind → reload command | B2, B5 | `S:sync-merge`, `AI:sync-kinds` (one case per change kind), `AA:sync-hostile` (both boundaries) |
 | R-04 | Unread: messages after "read up to", excluding own, deleted and blocked users'; marker only moves forward; read on one device resets everywhere | B2, B5 | `S:unread`, `AA:unread-race`, `E:two-devices` |
 | R-05 | Edit: messages are versioned; an old edit never overwrites a newer one; deleted messages cannot be edited | B5 | `AA:edit-delete` |
-| R-06 | Delete for everyone: tombstone remains; text and files erased for all and on the server; unread decreases if it was unread | B5, B7 | `AA:edit-delete`, `AI:delete-erasure` (db, event log, storage scan), `AA:unread-race` |
+| R-06 | Delete for everyone: tombstone remains; text and files erased for all and on the server; unread decreases if it was unread | B5, B7 | `AA:edit-delete`, `AA:edit-delete` (database scan and file job), `AA:unread-race` |
 | R-07 | Members: a removed member gets nothing from the moment of removal via socket, API, search or push; new members see earlier history only if enabled | B5, B6, B7 | `AA:removal-race`, `AA:history-visibility` |
 | R-08 | Block: blocked user cannot write in the DM; in shared groups their messages show but add no unread and no push | B4, B5, B7 | `AA:block` |
 | R-09 | Pushes: only devices without an open connection; ≤ 1 per device per chat per 5 s, grouped ("3 new messages"); muted chat none except mentions; invalid tokens deleted | B7 | `AA:push-rules`, `AA:push-once` |
@@ -215,7 +215,7 @@ No contradiction was found between `ASSIGNMENT.md` and `CLAUDE.md` or the task p
 | D-08 | CLAUDE.md folder list | Adds `tests/stack`, `tests/e2e`, `scripts/{acceptance,verify,seed}` | Cross-stack tests belong to no single app |
 | D-09 | Exactly-once for every job | Email is at-least-once: a worker killed between the SMTP accept and the commit can resend (same deterministic `Message-ID`). All other effects are exactly-once | SMTP has no idempotency key |
 | D-10 | BullMQ native retries and delays | Attempts, backoff and `run_at` live in Postgres; BullMQ only dispatches due jobs (`jobId` = outbox id) | Survives Redis loss and obeys the substituted clock |
-| D-11 | Assignment lists `apps/*` and `packages/shared` | Adds `packages/db`: the Prisma schema, SQL migrations, client and test databases | `api`, `worker` and the seed need the same schema |
+| D-11 | Assignment lists `apps/*` and `packages/shared` | Adds `packages/db` (Prisma schema, SQL migrations, client, test databases) and `packages/storage` (object storage adapter) | `api`, `worker` and the seed share them; `packages/shared` stays free of IO |
 
 ## 3. Assumptions
 
@@ -301,6 +301,10 @@ Language (A-01): only `ASSIGNMENT.md` is Russian; plan, README, docs, code, comm
 | A-55 | A pending registration is stored per emailed link (own username and password), so a later registration of the same email cannot change what an earlier link creates. The account is created on confirmation |
 | A-56 | Test files are named `<topic>.adv.spec.ts` (adversarial) and `<topic>.spec.ts` |
 | A-57 | The compose network has a pinned subnet (`10.231.57.0/24`). A Docker-chosen `192.168.x` range once took over a home router's address and cut the host off from the internet |
+| A-58 | Realtime broadcasts carry quote snippets as null, because visibility of the quoted message depends on the viewer; sync and history pages include them, and clients derive the preview from the quoted message when they hold it |
+| A-59 | A new membership period carries `joinedSeq`; a device that sees it change drops that chat's cached messages and reloads, since changes during the absence were never sent to it |
+| A-60 | Uploads are the raw file body (`application/octet-stream`), not multipart; the type comes from the content |
+| A-61 | Read markers in a feed are chat events only in chats of at most 50; a reader's own devices learn the marker from the user-scoped unread change |
 
 ## 4. Architecture
 
@@ -553,7 +557,7 @@ Assets: messages, files, membership, sessions, push tokens, unread state. Attack
 | T13 | IDOR forward/reply | Forward or reply to an unreadable message to leak it | N R | source access check | `AA:idor` |
 | T14 | Removed | Race removal with send, join, sync, push, link | R | locks, epoch gate, per-user join serialisation | `AA:removal-race` |
 | T15 | Roles | Member performs admin actions; admin of G1 on G2 | G | shared permission rules server-side | `AA:roles` |
-| T16 | Roles | Admin removes/demotes owner or admins; concurrent demotions; owner count 0 or 2 | G | rules + row locks + unique owner | `AA:admin-race` |
+| T16 | Roles | Admin removes/demotes owner or admins; concurrent demotions; owner count 0 or 2 | G | rules + row locks + unique owner | `AA:roles` |
 | T17 | Roles | Add a user who blocked you; exceed member limit; invite after demotion | G K | checks under chat lock | `AA:roles`, `AA:member-limit` |
 | T18 | Invites | Exceed limit by racing; expired or revoked link; guess token; removed member rejoins | F R | conditional update, 128-bit token, A-18 | `AA:invite-limit` |
 | T19 | Block/ban | Blocked writes/reacts/edits in DM, mentions for push in group; sees presence | K | A-20, A-21 | `AA:block` |
@@ -595,7 +599,7 @@ Assets: messages, files, membership, sessions, push tokens, unread state. Attack
 
 ### 7.2 `assertInvariants()`
 
-SQL recount of: order (`1..last_seq`), idempotency, unread (served vs naive, total = sum, marker ≤ last_seq), feed (every changed entity has an event; replay from zero or from the baseline equals the tables, per user; positions unique), erased state, membership leakage (feed, socket log, pushes, search), invites, pushes (uniques, no outbox row lost). It has its own test: `AI:assert-invariants` corrupts each property and expects failure.
+SQL recount of: order (`1..last_seq`), idempotency, unread (served vs naive, total = sum, marker ≤ last_seq), feed (every changed entity has an event; replay from zero or from the baseline equals the tables, per user; positions unique), erased state, membership leakage (feed, socket log, pushes, search), invites, pushes (uniques, no outbox row lost). It has its own test: `AI:invariants` corrupts each property and expects failure.
 
 ### 7.3 Invariant and acceptance mapping
 
@@ -636,7 +640,7 @@ README sections (DL-18..26) plus demo logins are written in B11 and checked by `
 - [x] B2 schema and shared domain
 - [x] B3 seed (full seed: 177 s, 4.9 GB, 41/41 checks)
 - [x] B4 api core
-- [ ] B5 chats, messages, sync, search, files
+- [x] B5 chats, messages, sync, search, files
 - [ ] B6 realtime and two copies
 - [ ] B7 worker, push stub, mail
 - [ ] B8 web

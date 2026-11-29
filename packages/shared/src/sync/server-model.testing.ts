@@ -64,6 +64,7 @@ const initialChat = (id: number): ModelChat => ({
     mutedForever: false,
     mutedUntil: null,
     historyFromSeq: 0,
+    joinedSeq: 0,
   },
   member: true,
   readUpTo: 0,

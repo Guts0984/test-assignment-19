@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectError } from '../attacker/errors';
+import { poll } from '../attacker/poll';
 import { createStack, type Stack } from '../attacker/stack';
 import { newDevice, PASSWORD, type Device } from '../attacker/users';
 
@@ -125,7 +126,8 @@ describe('hostile paths and queries', () => {
       const reply = await device.api.get('/api/users/me');
       expectError(reply, 503, 'SERVICE_UNAVAILABLE');
       await stack.db.$executeRawUnsafe(`ALTER DATABASE ${database} ALLOW_CONNECTIONS true`);
-      expect((await device.api.get('/api/users/me')).status).toBe(200);
+      // Connections cut with the database may still answer a coded 503 once each.
+      await poll(async () => (await device.api.get('/api/users/me')).status === 200, 'recovery');
     } finally {
       await broken.stop();
     }

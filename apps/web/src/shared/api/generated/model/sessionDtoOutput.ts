@@ -9,15 +9,11 @@ import type { SessionDtoOutputUser } from './sessionDtoOutputUser';
 export interface SessionDtoOutput {
   accessToken: string;
   /**
-   * @minimum 0
    * @maximum 9007199254740991
-   * @exclusiveMinimum
    */
   expiresInSeconds: number;
   /**
-   * @minimum 0
    * @maximum 9007199254740991
-   * @exclusiveMinimum
    */
   sessionId: number;
   user: SessionDtoOutputUser;

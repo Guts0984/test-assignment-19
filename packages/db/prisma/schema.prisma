@@ -89,6 +89,8 @@ model Chat {
   dmUserHigh BigInt? @map("dm_user_high")
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
   createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  creationKey String? @map("creation_key")
+  @@unique([creationKey], map: "chats_creation_key")
   @@unique([dmUserLow, dmUserHigh], map: "chats_direct_pair_key")
   @@map("chats")
 }

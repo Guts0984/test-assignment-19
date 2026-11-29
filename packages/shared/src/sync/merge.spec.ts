@@ -141,6 +141,7 @@ describe('merge', () => {
     const start = { ...emptyState(ME), cursor: 10 };
     const stale = applySyncPage(start, { reset: false, changes: [], cursor: 4, hasMore: false });
     expect(stale).toMatchObject({ kind: 'applied', state: { cursor: 10 } });
-    expect(applySyncPage(start, { reset: true })).toEqual({ kind: 'reset' });
+    const reload = { reset: true, changes: [], cursor: 0, hasMore: false };
+    expect(applySyncPage(start, reload)).toEqual({ kind: 'reset' });
   });
 });

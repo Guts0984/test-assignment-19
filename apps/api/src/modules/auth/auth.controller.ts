@@ -7,6 +7,7 @@ import { IpLimit } from '../../common/ip-limit.guard';
 import { requestIp } from '../../common/request-ip';
 import type { Env } from '../../config/env.schema';
 import { ENV } from '../../infra/tokens';
+import { setFileCookie } from '../files/cookie';
 import {
   clearRefreshCookie,
   readRefreshCookie,
@@ -23,7 +24,7 @@ import {
   SessionDto,
 } from './dto/auth.dto';
 import type { AuthDeps } from './flows/deps';
-import { login } from './flows/login';
+import { login, type SignedIn } from './flows/login';
 import { requestPasswordReset, resetPassword } from './flows/password';
 import { logout, refresh } from './flows/refresh';
 import { confirmRegistration, register } from './flows/register';
@@ -67,7 +68,7 @@ export class AuthController {
       userAgent: (request.headers['user-agent'] ?? 'unknown').slice(0, 300),
     };
     const result = await login(this.deps, body, client);
-    setRefreshCookie(this.env, response, result.refreshToken);
+    this.signedIn(response, result);
     return result.session;
   }
 
@@ -76,7 +77,7 @@ export class AuthController {
   async refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     requireOwnOrigin(this.env, request);
     const result = await refresh(this.deps, readRefreshCookie(request));
-    setRefreshCookie(this.env, response, result.refreshToken);
+    this.signedIn(response, result);
     return result.session;
   }
 
@@ -101,5 +102,10 @@ export class AuthController {
   @HttpCode(204)
   async confirmReset(@Body() body: ResetConfirmDto): Promise<void> {
     await resetPassword(this.deps, body);
+  }
+
+  private signedIn(response: Response, { refreshToken, session }: SignedIn): void {
+    setRefreshCookie(this.env, response, refreshToken);
+    setFileCookie(this.env, response, session.user.id, session.sessionId);
   }
 }

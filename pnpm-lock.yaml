@@ -41,6 +41,9 @@ importers:
       '@messenger/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@messenger/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@nestjs/common':
         specifier: 11.2.12
         version: 11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -93,6 +96,9 @@ importers:
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
       unplugin-swc:
         specifier: 1.6.0
         version: 1.6.0(@swc/core@1.16.22)(esbuild@0.28.2)(rollup@4.68.8)(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1))
@@ -163,6 +169,12 @@ importers:
         specifier: 4.3.0
         version: 4.3.0
 
+  packages/storage:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1178.0
+        version: 3.1178.0
+
   scripts/load:
     dependencies:
       '@messenger/shared':
@@ -174,15 +186,15 @@ importers:
 
   scripts/seed:
     dependencies:
-      '@aws-sdk/client-s3':
-        specifier: 3.1178.0
-        version: 3.1178.0
       '@messenger/db':
         specifier: workspace:*
         version: link:../../packages/db
       '@messenger/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@messenger/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       '@node-rs/argon2':
         specifier: 2.2.2
         version: 2.2.2

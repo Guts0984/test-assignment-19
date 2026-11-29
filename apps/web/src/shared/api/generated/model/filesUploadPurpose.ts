@@ -5,10 +5,10 @@
  * OpenAPI spec version: 1.0
  */
 
-export type AcceptedDtoOutputStatus =
-  (typeof AcceptedDtoOutputStatus)[keyof typeof AcceptedDtoOutputStatus];
+export type FilesUploadPurpose = (typeof FilesUploadPurpose)[keyof typeof FilesUploadPurpose];
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export const AcceptedDtoOutputStatus = {
-  check_email: 'check_email',
+export const FilesUploadPurpose = {
+  attachment: 'attachment',
+  chatPhoto: 'chatPhoto',
 } as const;

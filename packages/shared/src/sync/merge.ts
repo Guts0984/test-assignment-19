@@ -117,3 +117,19 @@ export const extendWindow = (state: DeviceState, chatId: number, fromSeq: number
   const windowStart = Math.min(slot.windowStart ?? fromSeq, fromSeq);
   return { ...state, chats: { ...state.chats, [chatId]: { ...slot, windowStart } } };
 };
+
+/** Chats whose membership started over since `before`: their cached history has holes. */
+export const rejoinedChats = (before: DeviceState, after: DeviceState): readonly number[] =>
+  Object.entries(after.chats).flatMap(([key, slot]) => {
+    const previous = before.chats[Number(key)]?.self;
+    const restarted = previous && slot.self && slot.self.joinedSeq !== previous.joinedSeq;
+    return restarted ? [Number(key)] : [];
+  });
+
+/** Forgets the cached messages of a chat; the next history page fills them again. */
+export const dropHistory = (state: DeviceState, chatId: number): DeviceState => {
+  const slot = state.chats[chatId];
+  if (slot === undefined) return state;
+  const empty = { ...slot, messages: {}, myReactions: {}, windowStart: null };
+  return { ...state, chats: { ...state.chats, [chatId]: empty } };
+};

@@ -4,9 +4,8 @@
  * Messenger API
  * OpenAPI spec version: 1.0
  */
-import type { HealthDtoOutputStatus } from './healthDtoOutputStatus';
 
 export interface HealthDtoOutput {
-  status: HealthDtoOutputStatus;
+  status: 'ok';
   instance: string;
 }

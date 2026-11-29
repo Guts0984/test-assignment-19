@@ -69,7 +69,9 @@ export const createClient = (settings: ClientOptions): Client => {
               ? {}
               : {
                   'content-type': 'application/json',
-                  'content-length': Buffer.byteLength(payload),
+                  ...(options.headers?.['transfer-encoding']
+                    ? {}
+                    : { 'content-length': Buffer.byteLength(payload) }),
                 }),
             ...(token ? { authorization: `Bearer ${token}` } : {}),
             ...(jar ? { cookie: jar } : {}),

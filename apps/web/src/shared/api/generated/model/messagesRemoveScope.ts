@@ -5,10 +5,10 @@
  * OpenAPI spec version: 1.0
  */
 
-export type HealthDtoOutputStatus =
-  (typeof HealthDtoOutputStatus)[keyof typeof HealthDtoOutputStatus];
+export type MessagesRemoveScope = (typeof MessagesRemoveScope)[keyof typeof MessagesRemoveScope];
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
-export const HealthDtoOutputStatus = {
-  ok: 'ok',
+export const MessagesRemoveScope = {
+  me: 'me',
+  everyone: 'everyone',
 } as const;

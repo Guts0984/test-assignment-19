@@ -75,6 +75,8 @@ export const selfSchema = z.object({
   mutedForever: z.boolean(),
   mutedUntil: instant.nullable(),
   historyFromSeq: seq,
+  /** The chat's last seq when this membership period began. */
+  joinedSeq: seq,
 });
 
 export type Attachment = Readonly<z.infer<typeof attachmentSchema>>;

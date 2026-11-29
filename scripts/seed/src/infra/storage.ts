@@ -1,37 +1,13 @@
-import {
-  CreateBucketCommand,
-  HeadBucketCommand,
-  PutObjectCommand,
-  S3Client,
-} from '@aws-sdk/client-s3';
+import { createStorage, type StorageOptions } from '@messenger/storage/storage';
 import { PLACEHOLDERS } from '../domain/messages';
-
-export interface StorageOptions {
-  readonly endpoint: string;
-  readonly region: string;
-  readonly bucket: string;
-  readonly accessKey: string;
-  readonly secretKey: string;
-}
 
 /** Creates the bucket and the objects that seeded attachments point to. */
 export const uploadPlaceholders = async (options: StorageOptions): Promise<void> => {
-  const client = new S3Client({
-    endpoint: options.endpoint,
-    region: options.region,
-    forcePathStyle: true,
-    credentials: { accessKeyId: options.accessKey, secretAccessKey: options.secretKey },
-  });
+  const storage = createStorage(options);
   try {
-    await client
-      .send(new HeadBucketCommand({ Bucket: options.bucket }))
-      .catch(() => client.send(new CreateBucketCommand({ Bucket: options.bucket })));
-    for (const file of PLACEHOLDERS) {
-      await client.send(
-        new PutObjectCommand({ Bucket: options.bucket, Key: file.key, Body: file.body }),
-      );
-    }
+    await storage.ensureBucket();
+    for (const file of PLACEHOLDERS) await storage.put(file.key, file.body);
   } finally {
-    client.destroy();
+    storage.close();
   }
 };

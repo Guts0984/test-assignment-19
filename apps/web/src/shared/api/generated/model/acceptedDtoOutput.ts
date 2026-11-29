@@ -4,8 +4,8 @@
  * Messenger API
  * OpenAPI spec version: 1.0
  */
-import type { AcceptedDtoOutputStatus } from './acceptedDtoOutputStatus';
 
-export interface AcceptedDtoOutput {
-  status: AcceptedDtoOutputStatus;
-}
+export const AcceptedDtoOutputValue = {
+  status: 'check_email',
+} as const;
+export type AcceptedDtoOutput = typeof AcceptedDtoOutputValue;

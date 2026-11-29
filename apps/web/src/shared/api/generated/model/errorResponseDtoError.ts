@@ -12,9 +12,7 @@ export type ErrorResponseDtoError = {
   message: string;
   fields?: ErrorResponseDtoErrorFields;
   /**
-   * @minimum 0
    * @maximum 9007199254740991
-   * @exclusiveMinimum
    */
   retryAfterSeconds?: number;
 };

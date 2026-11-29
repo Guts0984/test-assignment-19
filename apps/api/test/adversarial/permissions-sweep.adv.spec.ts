@@ -12,6 +12,8 @@ afterAll(() => stack.stop());
 /** Every route that works without a session. A new public route must be added here. */
 const PUBLIC = new Set([
   'GET /api/health',
+  // Authorised by its signed link and the file cookie.
+  'GET /api/files/{fileId}/content',
   'POST /api/auth/register',
   'POST /api/auth/confirm',
   'POST /api/auth/login',

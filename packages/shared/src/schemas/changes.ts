@@ -53,14 +53,12 @@ export const changeSchema = z.discriminatedUnion('type', [
 export type Change = Readonly<z.infer<typeof changeSchema>>;
 export type ChangeOf<T extends Change['type']> = Extract<Change, { type: T }>;
 
-export const syncPageSchema = z.discriminatedUnion('reset', [
-  z.object({ reset: z.literal(true) }),
-  z.object({
-    reset: z.literal(false),
-    changes: z.array(changeSchema),
-    cursor: z.number().int().nonnegative(),
-    hasMore: z.boolean(),
-  }),
-]);
+/** With `reset`, the device must drop its cache and load the bootstrap snapshot again. */
+export const syncPageSchema = z.object({
+  reset: z.boolean(),
+  changes: z.array(changeSchema),
+  cursor: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+});
 
 export type SyncPage = Readonly<z.infer<typeof syncPageSchema>>;

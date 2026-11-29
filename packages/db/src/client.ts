@@ -14,3 +14,4 @@ export const createDb = ({ url, poolSize }: DbOptions): Db => {
   return new PrismaClient({ datasourceUrl: withPool.toString() });
 };
 export { Prisma } from '@prisma/client';
+export type { Chat, Membership, Message, StoredFile } from '@prisma/client';

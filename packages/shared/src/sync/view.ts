@@ -102,7 +102,8 @@ export const snapshot = (state: DeviceState) =>
           messages: visibleMessages(state, chatId).map((message) => ({
             ...message,
             replyTo: comparableQuote(slot, message),
-            myReaction: slot.myReactions[message.seq]?.emoji ?? null,
+            myReaction:
+              message.state === 'deleted' ? null : (slot.myReactions[message.seq]?.emoji ?? null),
           })),
         },
       ];
