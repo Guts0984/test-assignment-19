@@ -1,13 +1,10 @@
-import { recordChanges } from '@messenger/db/changes';
-import { enqueueJob } from '@messenger/db/outbox';
 import { limitRule } from '@messenger/shared/limits/sliding-window';
-import { firstUrl } from '@messenger/shared/messages/text';
 import { slowModeWaitMs } from '@messenger/shared/permissions/chat';
 import type { SendMessage } from '@messenger/shared/schemas/api/messages';
 import type { Message } from '@messenger/shared/schemas/entities';
 import { apiError, isApiError } from '../../../common/api-error';
 import {
-  lockChat,
+  lockChatRow,
   requireMember,
   requireMessage,
   requireWrite,
@@ -27,6 +24,11 @@ interface Request {
   readonly input: SendMessage;
   readonly hash: Buffer<ArrayBuffer>;
 }
+
+type Outcome =
+  | Repeat
+  /** Stored by this very call. */
+  | { readonly fresh: true; readonly id: bigint; readonly access: Access };
 
 const validate = (deps: Deps, input: SendMessage): void => {
   const { MESSAGE_MAX_CHARS, FILES_PER_MESSAGE_MAX } = deps.env;
@@ -57,26 +59,21 @@ const store = async (
   tx: Tx,
   request: Request,
   forwarded: Forwarded | null,
-): Promise<Repeat> => {
+): Promise<Outcome> => {
   const { userId, chatId, input } = request;
-  await lockChat(tx, chatId);
+  await lockChatRow(tx, chatId);
   const repeat = await findRepeat(tx, userId, input.clientMsgId, chatId, request.hash);
   if (repeat) return repeat;
-  const access = await requireMember(tx, chatId, userId, 'update');
+  // Removals take the chat's lock first, so the membership needs none of its own.
+  const access = await requireMember(tx, chatId, userId);
   await requireWrite(tx, access);
   const now = await deps.clock.now();
   enforceSlowMode(access, now);
   if (input.replyToSeq !== undefined) {
     await requireMessage(tx, access.member, input.replyToSeq);
   }
-  const message = await insertMessage(tx, deps.env, now, { ...request, forwarded });
-  await recordChanges(tx, now, { kind: 'message', chatId: message.chatId, ref: message.seq });
-  const ids = { chatId, seq: Number(message.seq) };
-  await enqueueJob(tx, 'messageFanout', ids, now);
-  if (message.text !== null && firstUrl(message.text)) {
-    await enqueueJob(tx, 'linkPreview', { ...ids, version: message.version }, now);
-  }
-  return { message, access, fresh: true };
+  const { id } = await insertMessage(tx, deps.env, now, { ...request, forwarded });
+  return { id, access, fresh: true };
 };
 
 /**
@@ -103,7 +100,7 @@ export const sendMessage = async (
     // attempt, whose failure must not give back this one's slot.
     member: `${input.clientMsgId}:${hash.toString('base64url')}`,
   });
-  let stored: Repeat;
+  let stored: Outcome;
   try {
     const forwarded = input.forwardFrom
       ? await readForwardSource(deps, userId, input.forwardFrom, chatId)
@@ -125,9 +122,11 @@ export const sendMessage = async (
     if (!twin) await slot.refund();
     throw cause;
   }
-  const { message, access, fresh } = stored;
-  if (!fresh) return viewerMessage(deps.db, message, access.member);
+  const { access } = stored;
+  if (!stored.fresh) return viewerMessage(deps.db, stored.message, access.member);
   await slot.confirm();
+  // Read after the commit: the chat's next sender need not wait for it.
+  const message = await deps.db.message.findUniqueOrThrow({ where: { id: stored.id } });
   const shared = await broadcastMessage(deps.db, message);
   deps.publisher.toChat(chatId, Number(access.chat.membershipEpoch), [
     { type: 'message', message: shared },

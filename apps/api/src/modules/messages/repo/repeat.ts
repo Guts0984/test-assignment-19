@@ -5,8 +5,7 @@ import type { Tx } from '../../core/deps';
 export interface Repeat {
   readonly message: Message;
   readonly access: Access;
-  /** True for a message stored by this very call. */
-  readonly fresh: boolean;
+  readonly fresh: false;
 }
 
 /**

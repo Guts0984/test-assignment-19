@@ -46,7 +46,7 @@ model RefreshToken {
   createdAt DateTime @map("created_at") @db.Timestamptz(6)
   expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
   usedAt DateTime? @map("used_at") @db.Timestamptz(6)
-  replacedBy BigInt? @map("replaced_by")
+  parentId BigInt? @map("parent_id")
   @@unique([tokenHash], map: "refresh_tokens_hash_key")
   @@map("refresh_tokens")
 }

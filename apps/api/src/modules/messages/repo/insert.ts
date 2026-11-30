@@ -1,8 +1,8 @@
 import { enqueueJob } from '@messenger/db/outbox';
+import { firstUrl } from '@messenger/shared/messages/text';
 import type { SendMessage } from '@messenger/shared/schemas/api/messages';
 import { apiError } from '../../../common/api-error';
 import type { Env } from '../../../config/env.schema';
-import type { Message } from '../../core/access';
 import type { Tx } from '../../core/deps';
 import type { Forwarded } from '../flows/forward';
 import { mentionedMembers } from '../flows/mentions';
@@ -52,35 +52,60 @@ const queuePreviews = async (tx: Tx, fileIds: readonly bigint[], now: Date): Pro
   }
 };
 
-/** Takes the next seq from the chat row (already locked) and writes the message. */
+export interface Stored {
+  readonly id: bigint;
+  readonly seq: bigint;
+}
+
+/**
+ * Takes the next seq from the chat row (already locked) and writes the message, its
+ * change event, the fan-out job and the sender's last send time. One statement: every
+ * round trip here is time the next sender of the chat waits.
+ */
+const write = async (
+  tx: Tx,
+  now: Date,
+  text: string | null,
+  { userId, chatId, input, hash, forwarded }: NewMessage,
+): Promise<Stored> => {
+  const [stored] = await tx.$queryRaw<Stored[]>`
+    WITH chat AS (
+      UPDATE chats SET last_seq = last_seq + 1, last_message_at = ${now}
+      WHERE id = ${chatId} RETURNING id, last_seq
+    ), message AS (
+      INSERT INTO messages (chat_id, seq, sender_id, client_msg_id, request_hash, text,
+        reply_to_seq, forwarded_from_user_id, created_at)
+      SELECT id, last_seq, ${userId}, ${input.clientMsgId}::uuid, ${hash}, ${text}::text,
+        ${input.replyToSeq ?? null}::bigint, ${forwarded?.authorId ?? null}::bigint, ${now}
+      FROM chat RETURNING id, chat_id, seq
+    ), sender AS (
+      UPDATE memberships SET last_sent_at = ${now}
+      WHERE chat_id = ${chatId} AND user_id = ${userId}
+    ), change AS (
+      INSERT INTO change_events (chat_id, kind, ref, created_at)
+      SELECT chat_id, 'message', seq, ${now}::timestamptz FROM message
+    ), fanout AS (
+      INSERT INTO outbox (type, payload, created_at, run_at)
+      SELECT 'messageFanout', jsonb_build_object('chatId', chat_id, 'seq', seq),
+        ${now}::timestamptz, ${now}::timestamptz FROM message
+    )
+    SELECT id, seq FROM message`;
+  if (!stored) throw new Error('the locked chat is gone');
+  return stored;
+};
+
 export const insertMessage = async (
   tx: Tx,
   env: Env,
   now: Date,
-  { userId, chatId, input, hash, forwarded }: NewMessage,
-): Promise<Message> => {
+  request: NewMessage,
+): Promise<Stored> => {
+  const { userId, chatId, input, forwarded } = request;
   const files = forwarded
     ? await copiedFiles(tx, userId, forwarded, now)
     : await ownFiles(tx, userId, input.attachmentIds ?? []);
   const text = forwarded ? forwarded.text : (input.text ?? null);
-  const { lastSeq } = await tx.chat.update({
-    where: { id: chatId },
-    data: { lastSeq: { increment: 1 }, lastMessageAt: now },
-    select: { lastSeq: true },
-  });
-  const message = await tx.message.create({
-    data: {
-      chatId,
-      seq: lastSeq,
-      senderId: userId,
-      clientMsgId: input.clientMsgId,
-      requestHash: hash,
-      text,
-      replyToSeq: input.replyToSeq ?? null,
-      forwardedFromUserId: forwarded?.authorId ?? null,
-      createdAt: now,
-    },
-  });
+  const message = await write(tx, now, text, request);
   if (files.length > 0) {
     await tx.attachment.createMany({
       data: files.map((fileId, position) => ({ messageId: message.id, fileId, position })),
@@ -89,16 +114,16 @@ export const insertMessage = async (
   // A forwarded text mentions nobody again.
   const mentions = forwarded
     ? []
-    : await mentionedMembers(tx, message.chatId, text, env.MENTIONS_MAX);
+    : await mentionedMembers(tx, BigInt(chatId), text, env.MENTIONS_MAX);
   if (mentions.length > 0) {
     await tx.mention.createMany({
       data: mentions.map((id) => ({ messageId: message.id, userId: id })),
     });
   }
-  await tx.membership.update({
-    where: { chatId_userId: { chatId, userId } },
-    data: { lastSentAt: now },
-  });
   await queuePreviews(tx, files, now);
+  if (text !== null && firstUrl(text)) {
+    const job = { chatId, seq: Number(message.seq), version: 1 };
+    await enqueueJob(tx, 'linkPreview', job, now);
+  }
   return message;
 };

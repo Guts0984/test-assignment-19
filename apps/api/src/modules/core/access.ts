@@ -14,8 +14,12 @@ export interface Access {
 export const roleOf = (member: Membership): Role => member.role as Role;
 
 /** Takes the chat's row lock. Lock order everywhere: chat, then membership, then message. */
-export const lockChat = async (tx: Tx, chatId: number): Promise<Chat> => {
+export const lockChatRow = async (tx: Tx, chatId: number): Promise<void> => {
   await tx.$queryRaw`SELECT 1 FROM chats WHERE id = ${chatId} FOR UPDATE`;
+};
+
+export const lockChat = async (tx: Tx, chatId: number): Promise<Chat> => {
+  await lockChatRow(tx, chatId);
   const chat = await tx.chat.findUnique({ where: { id: chatId } });
   if (!chat) throw apiError('CHAT_NOT_FOUND');
   return chat;

@@ -11,6 +11,8 @@ export interface Api {
   readonly login: (email: string, password: string) => Promise<void>;
   readonly refresh: () => Promise<void>;
   readonly token: () => string;
+  /** The server ended the session: nothing will succeed any more. */
+  readonly ended: () => boolean;
   /** Rejects when the network fails or the signal cuts the request. */
   readonly call: (
     method: string,
@@ -28,6 +30,7 @@ export const createApi = (base: string): Api => {
   let token = '';
   let cookie = '';
   let refreshing: Promise<void> | null = null;
+  let ended = false;
   const send = async (method: string, path: string, body?: unknown, signal?: AbortSignal) => {
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const response = await fetch(base + path, {
@@ -54,8 +57,12 @@ export const createApi = (base: string): Api => {
     token = sessionSchema.parse(reply.body).accessToken;
   };
   const refresh = () =>
-    (refreshing ??= send('POST', '/api/auth/refresh')
+    (refreshing ??= (
+      ended ? Promise.reject(new Error('signed out')) : send('POST', '/api/auth/refresh')
+    )
       .then((reply) => {
+        // As the web client does: a refusal is final, everything else is tried again.
+        if (reply.status === 401) ended = true;
         signedIn(reply, 'refresh');
       })
       .finally(() => (refreshing = null)));
@@ -73,6 +80,7 @@ export const createApi = (base: string): Api => {
       }
     },
     refresh,
+    ended: () => ended,
     token: () => token,
     call: async (method, path, body, signal) => {
       const first = await send(method, path, body, signal);

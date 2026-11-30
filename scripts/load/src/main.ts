@@ -53,7 +53,9 @@ const main = async (): Promise<number> => {
   });
   log('settling');
   const unsent = await settle(world.devices, (ms) => sleep(ms), now);
+  const signedOut = world.devices.filter((device) => device.signedOut()).length;
   const differences = [
+    ...(signedOut > 0 ? [`${signedOut} devices were signed out`] : []),
     ...(unsent > 0 ? [`${unsent} messages were never sent`] : []),
     ...(await serverProblems(db, world.chatIds, recorder.acceptedIds())),
     ...(await compareAll(db, world.devices)),
@@ -68,6 +70,7 @@ const main = async (): Promise<number> => {
     sendMs: summary(recorder.sendMs()),
     deliveryMs: summary(recorder.deliveryMs()),
     counts: recorder.counts(),
+    signedOut,
     differences: differences.length,
   };
   log(JSON.stringify(report, null, 2));

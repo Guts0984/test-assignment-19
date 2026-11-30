@@ -52,7 +52,7 @@ export const pull = async (deps: Deps, auth: Auth, cursor: number): Promise<Sync
           head,
           maxReceiptMembers: env.READ_RECEIPT_MAX_MEMBERS,
         });
-  await rememberIssued(deps, auth.sessionId, next);
+  if (BigInt(next) > session.issuedPos) await rememberIssued(deps, auth.sessionId, next);
   return { reset: false, changes, cursor: next, hasMore };
 };
 

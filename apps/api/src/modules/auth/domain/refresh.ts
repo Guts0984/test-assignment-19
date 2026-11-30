@@ -1,21 +1,21 @@
-export type RefreshDecision = 'rotate' | 'reissue' | 'reuse' | 'invalid';
+export type RefreshDecision = 'issue' | 'reuse' | 'invalid';
 
 export interface RefreshState {
   readonly sessionRevoked: boolean;
   readonly expiresAt: Date;
-  readonly usedAt: Date | null;
-  /** The token issued in exchange for this one exists and was never used. */
-  readonly successorUnused: boolean;
+  /** A token given in exchange for this one was used: that answer had arrived. */
+  readonly successorUsed: boolean;
+  /** Another token given for the same predecessor was used. */
+  readonly siblingUsed: boolean;
 }
 
 /**
- * Rotation with reuse detection. A used token is honoured once more only within the
- * grace period and only while its successor is untouched: the client lost the
- * response. Any other repeat means the token leaked.
+ * Rotation with reuse detection. Until a successor is used nobody can know whether the
+ * answer carrying it arrived, so the same token is exchanged again, however late: the
+ * client may have been offline. Two parties holding tokens of one chain show themselves
+ * as soon as both use theirs, and the session ends.
  */
-export const decideRefresh = (token: RefreshState, now: Date, graceMs: number): RefreshDecision => {
+export const decideRefresh = (token: RefreshState, now: Date): RefreshDecision => {
   if (token.sessionRevoked || now.getTime() >= token.expiresAt.getTime()) return 'invalid';
-  if (token.usedAt === null) return 'rotate';
-  const withinGrace = now.getTime() - token.usedAt.getTime() < graceMs;
-  return withinGrace && token.successorUnused ? 'reissue' : 'reuse';
+  return token.successorUsed || token.siblingUsed ? 'reuse' : 'issue';
 };

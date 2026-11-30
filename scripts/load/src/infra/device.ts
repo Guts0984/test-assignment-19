@@ -14,6 +14,7 @@ export interface VirtualDevice {
   readonly state: () => DeviceState;
   readonly online: () => boolean;
   readonly unsent: () => number;
+  readonly signedOut: () => boolean;
   /** Starts with a snapshot, as a new installation does. */
   readonly install: () => Promise<void>;
   readonly connect: () => void;
@@ -155,9 +156,13 @@ export const createDevice = ({ base, userId, api, recorder }: Deps): VirtualDevi
         .refresh()
         .catch(() => undefined)
         .then(() => {
-          setTimeout(() => {
-            if (socket === next && !next.active) next.connect();
-          }, 1000);
+          setTimeout(
+            () => {
+              if (socket === next && !next.active && !api.ended()) next.connect();
+              // Spread out, so that a crowd does not come back at one moment.
+            },
+            1000 + Math.random() * 4000,
+          );
         });
     });
     socket = next;
@@ -168,6 +173,7 @@ export const createDevice = ({ base, userId, api, recorder }: Deps): VirtualDevi
     state: () => state,
     online: () => online,
     unsent: () => outbox.length,
+    signedOut: api.ended,
     install,
     connect,
     disconnect: () => {

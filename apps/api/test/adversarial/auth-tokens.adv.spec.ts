@@ -78,40 +78,65 @@ describe('refresh tokens', () => {
     expectError(await me(rotated.accessToken), 401, 'UNAUTHENTICATED');
   });
 
-  it.each([
-    [9_999, 200],
-    [10_000, 401],
-  ])('a lost response retried after %d ms: %d', async (delay, status) => {
-    await stack.clock.freeze(new Date('2026-04-02T00:00:00Z'));
+  it.each([0, 11_000, 3 * 86_400_000])(
+    'a lost answer never ends the session, retried after %d ms',
+    async (delay) => {
+      await stack.clock.freeze(new Date('2026-04-02T00:00:00Z'));
+      const device = await newDevice(stack);
+      const old = device.api.cookie('mf_refresh') ?? '';
+      // Several answers are lost in a row, on both copies.
+      const lost: string[] = [];
+      for (let n = 0; n < 3; n += 1) {
+        const { client, reply } = refreshWith(old, n);
+        expectStatus(await reply, 200);
+        lost.push(client.cookie('mf_refresh') ?? '');
+        await stack.clock.advance(delay);
+      }
+      const retry = refreshWith(old, 1);
+      expectStatus(await retry.reply, 200);
+      expectStatus(await retry.client.post('/api/auth/refresh'), 200);
+      // A lost token that turns up after all is in someone else's hands.
+      expectError(await refreshWith(lost[1] ?? '').reply, 401, 'TOKEN_INVALID');
+      expectError(await retry.client.post('/api/auth/refresh'), 401);
+      await stack.clock.reset();
+    },
+  );
+
+  it('a thief who exchanges a stolen token first is found out by the owner', async () => {
     const device = await newDevice(stack);
-    const old = device.api.cookie('mf_refresh') ?? '';
+    const stolen = device.api.cookie('mf_refresh') ?? '';
     expectStatus(await device.api.post('/api/auth/refresh'), 200);
-    const lost = device.api.cookie('mf_refresh') ?? '';
-    await stack.clock.advance(delay);
-    const retry = refreshWith(old, 1);
-    expect((await retry.reply).status).toBe(status);
-    // Either way the superseded token is dead.
-    expect((await refreshWith(lost).reply).status).toBe(401);
-    if (status === 200) expect((await retry.client.post('/api/auth/refresh')).status).toBe(200);
-    await stack.clock.reset();
+    const thief = refreshWith(stolen, 1);
+    expectStatus(await thief.reply, 200);
+    expectStatus(await thief.client.post('/api/auth/refresh'), 200);
+    expectError(await device.api.post('/api/auth/refresh'), 401, 'TOKEN_INVALID');
+    expectError(await thief.client.post('/api/auth/refresh'), 401);
   });
 
-  it('parallel refreshes of one token leave exactly one usable successor', async () => {
+  it('parallel refreshes of one token: whichever answer is kept works, the rest end it', async () => {
     for (let round = 0; round < 5; round += 1) {
       const device = await newDevice(stack);
       const token = device.api.cookie('mf_refresh') ?? '';
       const attempts = await burst(10, async (n) => {
         const { client, reply } = refreshWith(token, n);
-        return { status: (await reply).status, cookie: client.cookie('mf_refresh') };
+        return { status: (await reply).status, cookie: client.cookie('mf_refresh') ?? '' };
       });
-      expect(attempts.every((a) => a.status === 200 || a.status === 401)).toBe(true);
-      const issued = attempts.filter((a) => a.status === 200).map((a) => a.cookie ?? '');
-      const usable = await stack.db.refreshToken.count({
-        where: { sessionId: device.sessionId, usedAt: null },
-      });
-      expect(issued.length).toBeGreaterThan(0);
-      expect(usable).toBe(1);
+      expect(attempts.map((a) => a.status)).toEqual(attempts.map(() => 200));
+      const [kept, other] = [attempts[round], attempts[round + 1]];
+      const next = refreshWith(kept?.cookie ?? '', 1);
+      expectStatus(await next.reply, 200);
+      expectError(await refreshWith(other?.cookie ?? '').reply, 401, 'TOKEN_INVALID');
+      expectError(await next.client.post('/api/auth/refresh'), 401);
     }
+  });
+
+  it('keeps a bounded number of unused tokens', async () => {
+    const device = await newDevice(stack);
+    const token = device.api.cookie('mf_refresh') ?? '';
+    for (let n = 0; n < 25; n += 1) expectStatus(await refreshWith(token, n).reply, 200);
+    const { sessionId } = device;
+    const unused = await stack.db.refreshToken.count({ where: { sessionId, usedAt: null } });
+    expect(unused).toBe(20);
   });
 
   it('refuses a refresh or logout driven by a foreign origin', async () => {

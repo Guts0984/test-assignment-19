@@ -22,11 +22,12 @@ export const issueRefreshToken = async (
   sessionId: bigint,
   now: Date,
   ttlDays: number,
+  parentId: bigint | null = null,
 ): Promise<{ readonly id: bigint; readonly token: string }> => {
   const token = newToken();
   const expiresAt = new Date(now.getTime() + ttlDays * 86_400_000);
   const row = await tx.refreshToken.create({
-    data: { sessionId, tokenHash: digest(token), createdAt: now, expiresAt },
+    data: { sessionId, parentId, tokenHash: digest(token), createdAt: now, expiresAt },
     select: { id: true },
   });
   return { id: row.id, token };

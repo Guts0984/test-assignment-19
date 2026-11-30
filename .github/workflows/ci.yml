@@ -118,6 +118,13 @@ jobs:
           # The send time is reported only: the runner also hosts the stack and all
           # 1 000 sockets (plan D-12). A message that does not arrive still fails.
           PERF_REPORT_ONLY: 'true'
+      - name: Big group with five people writing at once
+        run: pnpm perf big-group
+        env:
+          PERF_BIG_MEMBERS: '1000'
+          PERF_BIG_SENDS: '40'
+          PERF_BIG_CONCURRENCY: '5'
+          PERF_REPORT_ONLY: 'true'
       - name: Recount all stored state
         run: pnpm verify:state
       - name: Service logs

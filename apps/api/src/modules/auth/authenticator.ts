@@ -11,6 +11,14 @@ export type Authenticator = (token: string | undefined) => Promise<Auth>;
 
 const ACTIVITY_RESOLUTION_MS = 60_000;
 
+interface Found {
+  readonly userId: bigint;
+  readonly revokedAt: Date | null;
+  readonly lastActiveAt: Date;
+  readonly bannedAt: Date | null;
+  readonly isModerator: boolean;
+}
+
 /**
  * A valid signature is not enough: the session and the account are read from Postgres
  * every time, so ending a device or banning a user works at once, with or without Redis.
@@ -21,16 +29,17 @@ export const createAuthenticator =
     const now = await clock.now();
     const claims = token ? await tokens.verify(token, now) : null;
     if (!claims) throw apiError('UNAUTHENTICATED');
-    const session = await db.session.findUnique({ where: { id: claims.sessionId } });
-    if (!session || session.userId !== claims.userId) throw apiError('UNAUTHENTICATED');
-    const user = await db.user.findUnique({
-      where: { id: claims.userId },
-      select: { bannedAt: true, isModerator: true },
-    });
-    if (user?.bannedAt) throw apiError('ACCOUNT_BANNED');
-    if (!user || session.revokedAt) throw apiError('UNAUTHENTICATED');
-    if (now.getTime() - session.lastActiveAt.getTime() > ACTIVITY_RESOLUTION_MS) {
-      await db.session.update({ where: { id: session.id }, data: { lastActiveAt: now } });
+    const [found] = await db.$queryRaw<Found[]>`
+      SELECT s.user_id AS "userId", s.revoked_at AS "revokedAt",
+        s.last_active_at AS "lastActiveAt", u.banned_at AS "bannedAt",
+        u.is_moderator AS "isModerator"
+      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ${claims.sessionId}`;
+    if (!found || found.userId !== claims.userId) throw apiError('UNAUTHENTICATED');
+    if (found.bannedAt) throw apiError('ACCOUNT_BANNED');
+    if (found.revokedAt) throw apiError('UNAUTHENTICATED');
+    if (now.getTime() - found.lastActiveAt.getTime() > ACTIVITY_RESOLUTION_MS) {
+      const where = { id: claims.sessionId };
+      await db.session.update({ where, data: { lastActiveAt: now } });
     }
-    return { userId: claims.userId, sessionId: session.id, isModerator: user.isModerator };
+    return { userId: claims.userId, sessionId: claims.sessionId, isModerator: found.isModerator };
   };

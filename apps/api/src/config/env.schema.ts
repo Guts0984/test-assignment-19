@@ -27,7 +27,6 @@ export const envSchema = z
     JWT_ACCESS_SECRET: secretVar(32),
     ACCESS_TOKEN_TTL_SECONDS: intVar(900, 1),
     REFRESH_TOKEN_TTL_DAYS: intVar(60, 1),
-    REFRESH_REUSE_GRACE_SECONDS: intVar(10),
     COOKIE_SECURE: boolVar(false),
     EMAIL_CONFIRM_TTL_HOURS: intVar(24, 1),
     PASSWORD_RESET_TTL_MINUTES: intVar(30, 1),

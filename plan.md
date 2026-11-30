@@ -287,7 +287,7 @@ Language (A-01): only `ASSIGNMENT.md` is Russian; plan, README, docs, code, comm
 | ID | Decision |
 | --- | --- |
 | A-39 | Registration returns the same 202 whether or not the email exists; the account activates by an emailed link (an existing owner gets a notice instead). A taken username is a field error. Emails: confirmation, password reset, new sign-in notice |
-| A-40 | A device is a session (tabs of one browser share it). Access JWT 15 min, checked against the session row on every request and handshake. Rotating refresh cookie with reuse detection; the immediately previous token is accepted for 10 s only while its successor is unused (lost response), otherwise the family is revoked |
+| A-40 | A device is a session (tabs of one browser share it). Access JWT 15 min, checked against the session row on every request and handshake. Rotating refresh cookie with reuse detection; a token may be exchanged again, however late, until a token given for it has been used (the answer was lost); using a token after a successor or a sibling of it was used ends the session |
 | A-41 | Required limits: messages per user per chat (sliding window keyed by client id and body, so resends cost nothing; a slot is given back only if no message was stored); login failures per (account, IP) plus a per-account budget that exempts IPs with a past successful login (see A-80); registration per IP; invite creation and joining per user. Optional per-IP limits as in CLAUDE.md |
 | A-42 | Redis down: message, upload and search limits fail open; login, registration, reset and invite join fail closed with a coded 503. Sending, syncing and reading keep working |
 | A-43 | No nginx stickiness: Socket.IO runs websocket-only (polling disabled), so any copy can serve a connection |
@@ -491,7 +491,6 @@ Root `.env` holds everything; each app's `env.ts` parses only its own. Sensitive
 | `JWT_ACCESS_SECRET` | access token signing | **yes** | — | A |
 | `ACCESS_TOKEN_TTL_SECONDS` | access TTL | no | `900` | A |
 | `REFRESH_TOKEN_TTL_DAYS` | refresh TTL | no | `60` | A |
-| `REFRESH_REUSE_GRACE_SECONDS` | lost-response grace | no | `10` | A |
 | `COOKIE_SECURE` | Secure cookies | no | `false` | A |
 | `EMAIL_CONFIRM_TTL_HOURS` / `PASSWORD_RESET_TTL_MINUTES` | email token TTL | no | `24` / `30` | A |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` | object storage | no | `http://minio:9000` / `us-east-1` / `files` | A W S |
